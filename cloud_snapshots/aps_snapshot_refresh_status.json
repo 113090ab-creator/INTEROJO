@@ -1,20 +1,20 @@
 {
-  "checked_at": "2026-11-30 14:51:26",
+  "checked_at": "2026-11-30 16:43:44",
   "status": "PUBLISHED",
-  "run_id": "46362264674",
+  "run_id": "46374196821",
   "run_attempt": "1",
-  "run_number": "618",
+  "run_number": "619",
   "workflow": "Refresh APS snapshots",
   "job": "refresh",
   "actor": "113090ab-creator",
   "ref_name": "main",
-  "sha": "351d54be28b3d66781e0bc8e825467c3965f4a32",
-  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/46362264674",
-  "api_updated_at": "2026-11-30 07:00:52",
-  "wip_api_updated_at": "2026-11-30 07:13:14",
-  "slot_key": "2026-11-30 AM",
-  "set_id": "aps_20261130_am_plan070052_wip071314_1f359ae6",
-  "published_at": "2026-11-30 08:33:45",
+  "sha": "e74f55de114c5bdc5bc092374211be3b741e05af",
+  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/46374196821",
+  "api_updated_at": "2026-11-30 14:31:10",
+  "wip_api_updated_at": "2026-11-30 14:47:31",
+  "slot_key": "2026-11-30 PM",
+  "set_id": "aps_20261130_pm_plan143110_wip144731_99a053f6",
+  "published_at": "2026-11-30 16:43:44",
   "storage": "로컬 cloud_snapshots 폴더",
   "sites": [
     "C관",
@@ -22,13 +22,18 @@
     "S관",
     "전체"
   ],
-  "skipped": true,
-  "reason": "target validated snapshot set is already published",
+  "results": {
+    "WIP": "staged rows=31,930 updated_at=2026-11-30 14:47:31",
+    "C관": "staged rows=5,801 updated_at=2026-11-30 14:31:10",
+    "A관": "staged rows=4,146 updated_at=2026-11-30 14:31:10",
+    "S관": "staged rows=18,553 updated_at=2026-11-30 14:31:10",
+    "전체": "staged rows=29,393 updated_at=2026-11-30 14:31:10"
+  },
   "current_set": {
-    "set_id": "aps_20261130_am_plan070052_wip071314_1f359ae6",
-    "slot_key": "2026-11-30 AM",
-    "plan_updated_at": "2026-11-30 07:00:52",
-    "wip_updated_at": "2026-11-30 07:13:14",
-    "created_at": "2026-11-30 08:33:38"
+    "set_id": "aps_20261130_pm_plan143110_wip144731_99a053f6",
+    "slot_key": "2026-11-30 PM",
+    "plan_updated_at": "2026-11-30 14:31:10",
+    "wip_updated_at": "2026-11-30 14:47:31",
+    "created_at": "2026-11-30 16:43:37"
   }
 }
