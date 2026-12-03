@@ -1,20 +1,20 @@
 {
-  "checked_at": "2026-12-03 08:32:51",
+  "checked_at": "2026-12-03 16:47:24",
   "status": "PUBLISHED",
-  "run_id": "46993639835",
+  "run_id": "47058432550",
   "run_attempt": "1",
-  "run_number": "636",
+  "run_number": "637",
   "workflow": "Refresh APS snapshots",
   "job": "refresh",
   "actor": "113090ab-creator",
   "ref_name": "main",
-  "sha": "75d7f33cdb2e9580110691eb2405b8240340f398",
-  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/46993639835",
-  "api_updated_at": "2026-12-03 06:58:19",
-  "wip_api_updated_at": "2026-12-03 07:10:33",
-  "slot_key": "2026-12-03 AM",
-  "set_id": "aps_20261203_am_plan065819_wip071033_e2b5ecd3",
-  "published_at": "2026-12-03 08:32:51",
+  "sha": "8ae114129585531a3ebaa1e197e2cf5536dbdb07",
+  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/47058432550",
+  "api_updated_at": "2026-12-03 14:30:32",
+  "wip_api_updated_at": "2026-12-03 14:45:59",
+  "slot_key": "2026-12-03 PM",
+  "set_id": "aps_20261203_pm_plan143032_wip144559_bfb63cff",
+  "published_at": "2026-12-03 16:47:24",
   "storage": "로컬 cloud_snapshots 폴더",
   "sites": [
     "C관",
@@ -23,17 +23,17 @@
     "전체"
   ],
   "results": {
-    "WIP": "staged rows=31,978 updated_at=2026-12-03 07:10:33",
-    "C관": "staged rows=5,139 updated_at=2026-12-03 06:58:19",
-    "A관": "staged rows=4,163 updated_at=2026-12-03 06:58:19",
-    "S관": "staged rows=18,803 updated_at=2026-12-03 06:58:19",
-    "전체": "staged rows=29,303 updated_at=2026-12-03 06:58:19"
+    "WIP": "staged rows=31,957 updated_at=2026-12-03 14:45:59",
+    "C관": "staged rows=5,022 updated_at=2026-12-03 14:30:32",
+    "A관": "staged rows=4,081 updated_at=2026-12-03 14:30:32",
+    "S관": "staged rows=19,759 updated_at=2026-12-03 14:30:32",
+    "전체": "staged rows=29,054 updated_at=2026-12-03 14:30:32"
   },
   "current_set": {
-    "set_id": "aps_20261203_am_plan065819_wip071033_e2b5ecd3",
-    "slot_key": "2026-12-03 AM",
-    "plan_updated_at": "2026-12-03 06:58:19",
-    "wip_updated_at": "2026-12-03 07:10:33",
-    "created_at": "2026-12-03 08:32:45"
+    "set_id": "aps_20261203_pm_plan143032_wip144559_bfb63cff",
+    "slot_key": "2026-12-03 PM",
+    "plan_updated_at": "2026-12-03 14:30:32",
+    "wip_updated_at": "2026-12-03 14:45:59",
+    "created_at": "2026-12-03 16:47:14"
   }
 }
