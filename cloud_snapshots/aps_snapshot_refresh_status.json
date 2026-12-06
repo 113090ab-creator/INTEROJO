@@ -1,20 +1,20 @@
 {
-  "checked_at": "2026-12-07 01:56:51",
+  "checked_at": "2026-12-07 08:33:31",
   "status": "PUBLISHED",
-  "run_id": "47676008050",
+  "run_id": "47715574924",
   "run_attempt": "1",
-  "run_number": "518",
-  "workflow": "Keep Streamlit Alive",
-  "job": "refresh-aps-snapshots",
+  "run_number": "665",
+  "workflow": "Refresh APS snapshots",
+  "job": "refresh",
   "actor": "113090ab-creator",
   "ref_name": "main",
-  "sha": "ec3c51afc203d52befda0787b16b8732e1ab6676",
-  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/47676008050",
-  "api_updated_at": "2026-12-06 14:28:41",
-  "wip_api_updated_at": "2026-12-06 14:44:09",
-  "slot_key": "2026-12-06 PM",
-  "set_id": "aps_20261206_pm_plan142841_wip144409_72266b78",
-  "published_at": "2026-12-06 16:12:26",
+  "sha": "a13413ea0f5ef9340009edebbf03abc9b4eda7d4",
+  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/47715574924",
+  "api_updated_at": "2026-12-07 06:59:23",
+  "wip_api_updated_at": "2026-12-07 07:15:14",
+  "slot_key": "2026-12-07 AM",
+  "set_id": "aps_20261207_am_plan065923_wip071514_95945567",
+  "published_at": "2026-12-07 08:33:31",
   "storage": "로컬 cloud_snapshots 폴더",
   "sites": [
     "C관",
@@ -22,13 +22,18 @@
     "S관",
     "전체"
   ],
-  "skipped": true,
-  "reason": "target validated snapshot set is already published",
+  "results": {
+    "WIP": "staged rows=32,034 updated_at=2026-12-07 07:15:14",
+    "C관": "staged rows=3,630 updated_at=2026-12-07 06:59:23",
+    "A관": "staged rows=3,940 updated_at=2026-12-07 06:59:23",
+    "S관": "staged rows=18,784 updated_at=2026-12-07 06:59:23",
+    "전체": "staged rows=27,091 updated_at=2026-12-07 06:59:23"
+  },
   "current_set": {
-    "set_id": "aps_20261206_pm_plan142841_wip144409_72266b78",
-    "slot_key": "2026-12-06 PM",
-    "plan_updated_at": "2026-12-06 14:28:41",
-    "wip_updated_at": "2026-12-06 14:44:09",
-    "created_at": "2026-12-06 16:12:19"
+    "set_id": "aps_20261207_am_plan065923_wip071514_95945567",
+    "slot_key": "2026-12-07 AM",
+    "plan_updated_at": "2026-12-07 06:59:23",
+    "wip_updated_at": "2026-12-07 07:15:14",
+    "created_at": "2026-12-07 08:33:24"
   }
 }
