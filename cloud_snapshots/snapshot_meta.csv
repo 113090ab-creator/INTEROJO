@@ -1,10 +1,10 @@
 ﻿key,value
-data_updated_at,2026-12-10 06:58:17
+data_updated_at,2026-12-10 14:28:38
 all_item_updated_at,2026-08-19 14:46:34
 leadji_updated_at,2026-08-21 09:08:00
-wip_inventory_updated_at,2026-12-10 07:11:56
-wip_inventory_source_label,"APS WIP 정리 스냅샷 (2026-12-10 07:11:56; WH_NAME 사출창고, 분리창고, 검사접착, 누수규격검사)"
-wip_inventory_refreshed_at,2026-12-10 08:24:55
-data_updated_at_C관,2026-12-10 06:58:17
-data_updated_at_A관,2026-12-10 06:58:17
-data_updated_at_S관,2026-12-10 06:58:17
+wip_inventory_updated_at,2026-12-10 14:41:32
+wip_inventory_source_label,"APS WIP 정리 스냅샷 (2026-12-10 14:41:32; WH_NAME 사출창고, 분리창고, 검사접착, 누수규격검사)"
+wip_inventory_refreshed_at,2026-12-10 16:43:55
+data_updated_at_C관,2026-12-10 14:28:38
+data_updated_at_A관,2026-12-10 14:28:38
+data_updated_at_S관,2026-12-10 14:28:38
