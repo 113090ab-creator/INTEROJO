@@ -506,6 +506,8 @@ ORDER_RECEIVED_DATE_CANDIDATES = (
     "created_at",
 )
 PIA_ORDER_CLASS_FILTER_OPTIONS = ("전체", "신제품", "8월 접수", "7월 접수", "기타 접수", "접수일 미확인")
+BRAND_COL = "브랜드명"
+UNKNOWN_BRAND_LABEL = "브랜드 미확인"
 
 CUSTOMER_EXACT_CATEGORY_RULES = {
     "PIA Co.,Ltd.": "PIA 종합",
@@ -3159,6 +3161,7 @@ def enrich_loaded_shortage_snapshot_for_display(df: pd.DataFrame) -> pd.DataFram
         # those rows are corrected without requiring a snapshot rebuild.
         result = apply_product_master_reference(result, product_info)
     result = apply_api_product_categories(result, product_info)
+    result = apply_product_brand_reference(result, BASE_DIR, build_reference_refresh_key(BASE_DIR))
     return apply_customer_confirmation_columns(result)
 
 
@@ -6785,6 +6788,15 @@ def filter_by_pia_order_class(df: pd.DataFrame, selected_options: tuple[str, ...
     return df[mask].copy()
 
 
+def filter_by_brand_name(df: pd.DataFrame, selected_options: tuple[str, ...]) -> pd.DataFrame:
+    if not is_specific_pill_selection(selected_options):
+        return df
+    if BRAND_COL not in df.columns:
+        return df.iloc[0:0].copy()
+    brand_text = df[BRAND_COL].map(clean_text_value).replace({"": UNKNOWN_BRAND_LABEL})
+    return df[brand_text.isin(selected_options)].copy()
+
+
 def clean_initial_value(value: object) -> str:
     text = clean_text_value(value)
     if not text:
@@ -7106,6 +7118,7 @@ def build_empty_shortage_dashboard_df() -> pd.DataFrame:
         "API 제품명코드",
         "API 제품명",
         "API 제품분류",
+        BRAND_COL,
         ORDER_CUSTOMER_COL,
         PLAN_CUSTOMER_COL,
         FINAL_CUSTOMER_COL,
@@ -7230,6 +7243,18 @@ def find_product_name_reference_file(base_dir: Path) -> Path | None:
     return max(candidates, key=lambda p: p.stat().st_mtime)
 
 
+def find_product_brand_reference_file(base_dir: Path) -> Path | None:
+    preferred = base_dir / "브랜드명_261211.xlsx"
+    if preferred.exists() and not preferred.name.startswith("~$"):
+        return preferred
+    candidates = [
+        p
+        for p in base_dir.glob("*.xlsx")
+        if not p.name.startswith("~$") and "브랜드명" in p.stem
+    ]
+    return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
+
+
 def load_product_reference_maps(base_dir: Path) -> tuple[dict[str, str], dict[str, str]]:
     ref_path = find_product_name_reference_file(base_dir)
     if ref_path is None:
@@ -7289,6 +7314,72 @@ def find_reference_sheet_with_columns(
         if required_columns.issubset(cols):
             return sheet_name
     return None
+
+
+@st.cache_data(show_spinner=False, max_entries=CACHE_MAX_ENTRIES)
+def load_product_brand_map(base_dir_str: str | None = None, reference_refresh_key: str = "") -> dict[str, str]:
+    """Load P-code -> brand mappings from the supplied workbook's E column."""
+    _ = reference_refresh_key
+    base_dir = Path(base_dir_str) if base_dir_str else BASE_DIR
+    ref_path = find_product_brand_reference_file(base_dir)
+    if ref_path is None:
+        return {}
+
+    try:
+        brand_df = pd.read_excel(ref_path, sheet_name=0)
+    except Exception:
+        return {}
+
+    brand_df.columns = [str(column).strip() for column in brand_df.columns]
+    if len(brand_df.columns) < 5:
+        return {}
+
+    code_col = "제품명코드" if "제품명코드" in brand_df.columns else brand_df.columns[0]
+    # The requested source of truth is column E ([C관]출하브랜드명).
+    brand_col = brand_df.columns[4]
+    brand_df["코드"] = brand_df[code_col].map(normalize_item_code_value)
+    brand_df["브랜드"] = brand_df[brand_col].map(clean_text_value)
+    brand_df = brand_df[
+        brand_df["코드"].str.startswith("P", na=False)
+        & brand_df["브랜드"].ne("")
+        & ~brand_df["브랜드"].str.lower().isin(INVALID_CATEGORY_VALUES)
+    ].copy()
+    if brand_df.empty:
+        return {}
+
+    brand_df["코드5"] = brand_df["코드"].str[:5]
+    brand_df = brand_df.drop_duplicates(subset=["코드5"], keep="first")
+    return brand_df.set_index("코드5")["브랜드"].to_dict()
+
+
+def apply_product_brand_reference(
+    df: pd.DataFrame,
+    base_dir: Path | None = None,
+    reference_refresh_key: str = "",
+    item_col: str = "품목코드",
+) -> pd.DataFrame:
+    """Add a normalized 브랜드명 column without overriding a valid API value."""
+    result = df.copy()
+    if BRAND_COL not in result.columns:
+        result[BRAND_COL] = ""
+    result[BRAND_COL] = result[BRAND_COL].map(clean_text_value)
+
+    if item_col not in result.columns:
+        return result
+
+    reference_dir = Path(base_dir) if base_dir else BASE_DIR
+    brand_map = load_product_brand_map(
+        str(reference_dir),
+        reference_refresh_key or build_reference_refresh_key(reference_dir),
+    )
+    if not brand_map:
+        return result
+
+    code5 = result[item_col].map(normalize_item_code_value).str[:5]
+    mapped = code5.map(brand_map).fillna("")
+    missing_brand = result[BRAND_COL].eq("")
+    result.loc[missing_brand, BRAND_COL] = mapped.loc[missing_brand]
+    return result
 
 
 def load_bom_base_code_maps(base_dir: Path) -> tuple[dict[str, str], dict[str, str], dict[str, str], dict[str, str]]:
@@ -9950,6 +10041,7 @@ def preprocess_data(refresh_key: str, base_dir_str: str | None = None) -> tuple[
     )
     api_product_info = load_product_names_api_lookup()
     grouped_demand = apply_product_master_reference(grouped_demand, api_product_info)
+    grouped_demand = apply_product_brand_reference(grouped_demand, data_base_dir, reference_refresh_key)
     grouped_demand = apply_order_status_reference(grouped_demand)
     grouped_demand = grouped_demand.drop(columns=["코드5", "R코드5"])
 
@@ -10162,6 +10254,7 @@ def build_api_shortage_data_from_frames(
     demand_item_col = pick_api_column(columns, ["demand_item_id", "DEMAND_ITEM_ID", "수요제품코드"])
     name_col = pick_api_column(columns, ["demand_item_name", "DEMAND_ITEM_NAME", "수요 제품 이름", "제품명"])
     item_name_col = pick_api_column(columns, ["item_name", "ITEM_NAME", "item_name2", "ITEM_NAME2"])
+    brand_col = pick_api_column(columns, ["브랜드명", "브랜드", "brand_name", "BRAND_NAME", "brand", "BRAND"])
     demand_qty_col = pick_api_column(columns, ["demand_qty", "DEMAND_QTY", "수요 수량", "수요수량"])
     oper_col = pick_api_column(columns, ["oper_id", "OPER_ID", "공정코드", "공정"])
     plan_qty_col = pick_api_column(columns, ["plan_qty", "PLAN_QTY", "생산 수량", "생산수량", "계획수량"])
@@ -10232,6 +10325,7 @@ def build_api_shortage_data_from_frames(
             "품목코드": api_text(item_col).map(normalize_item_code_value),
             "수요품목코드": api_text(demand_item_col).map(normalize_item_code_value),
             "제품명": product_name,
+            BRAND_COL: api_text(brand_col),
             DEMAND_QTY_COL: api_number(demand_qty_col),
             "공정": api_text(oper_col).str.extract(r"(\d+)", expand=False).fillna("").str.strip(),
             "생산수량_API": api_number(plan_qty_col),
@@ -10292,6 +10386,11 @@ def build_api_shortage_data_from_frames(
         )
     )
     grouped = grouped.merge(customer_fill_meta, on=group_keys, how="left")
+    brand_meta = (
+        work.groupby(group_keys, as_index=False, dropna=False)[BRAND_COL]
+        .agg(first_nonempty_text)
+    )
+    grouped = grouped.merge(brand_meta, on=group_keys, how="left")
     grouped = grouped.rename(columns={"API납기일": "납기일"})
 
     for col in ["생산수량", "사출생산필요수량", SEPARATION_REQUIRED_QTY_COL, LEADJI_REQUIRED_QTY_COL, ADHESION_REQUIRED_QTY_COL]:
@@ -10404,6 +10503,7 @@ def build_api_shortage_data_from_frames(
     result["원본 제품명"] = result["제품명"].astype(str).replace({"nan": "", "None": ""}).fillna("")
     api_product_info = load_product_names_api_lookup()
     result = apply_product_master_reference(result, api_product_info)
+    result = apply_product_brand_reference(result, data_base_dir, reference_refresh_key)
     result = apply_order_status_reference(result)
     result["시트분류"] = result["시트분류"].map(clean_text_value)
     result.loc[result["시트분류"].str.lower().isin(INVALID_CATEGORY_VALUES), "시트분류"] = UNCLASSIFIED_SHEET_CATEGORY
@@ -14812,22 +14912,29 @@ def render_shortage_dashboard(
 
         with PerfTimer("shortage_main_pia_classification", rows=len(p_view), cols=len(p_view.columns)):
             p_view = add_pia_order_classification(p_view)
-        pia_order_pills_key = "shortage_pia_order_class_pills_v1"
-        pia_order_options = list(PIA_ORDER_CLASS_FILTER_OPTIONS)
-        prepare_multi_pill_state(pia_order_pills_key, pia_order_options)
-        selected_pia_order_options = finalize_multi_pill_selection(
-            pia_order_pills_key,
+        brand_labels = p_view[BRAND_COL].map(clean_text_value) if BRAND_COL in p_view.columns else pd.Series("", index=p_view.index)
+        brand_labels = brand_labels.replace({"": UNKNOWN_BRAND_LABEL})
+        p_view[BRAND_COL] = brand_labels
+        brand_options = ["전체"] + sorted(value for value in brand_labels.unique() if value != "")
+        brand_qty_source = parse_mixed_numeric(p_view.get("부족수량", pd.Series(0, index=p_view.index))).fillna(0)
+        brand_count_map = p_view.assign(_brand_qty=brand_qty_source).groupby(BRAND_COL)["_brand_qty"].sum().to_dict()
+        brand_count_map["전체"] = float(brand_qty_source.sum())
+        brand_pills_key = "shortage_brand_pills_v1"
+        prepare_multi_pill_state(brand_pills_key, brand_options)
+        selected_brand_options = finalize_multi_pill_selection(
+            brand_pills_key,
             st.pills(
-                "PIA 확인 구분",
-                options=pia_order_options,
+                "브랜드명",
+                options=brand_options,
                 selection_mode="multi",
-                key=pia_order_pills_key,
+                key=brand_pills_key,
                 on_change=sync_multi_pill_state,
-                args=(pia_order_pills_key,),
+                args=(brand_pills_key,),
+                format_func=lambda option: format_pill_label(option, brand_count_map),
             ),
         )
-        with PerfTimer("shortage_main_pia_filter", rows=len(p_view)):
-            p_view = filter_by_pia_order_class(p_view, selected_pia_order_options)
+        with PerfTimer("shortage_main_brand_filter", rows=len(p_view)):
+            p_view = filter_by_brand_name(p_view, selected_brand_options)
 
         p_detail_columns = detail_columns.copy()
         if "사출 부족수량" not in p_detail_columns:
