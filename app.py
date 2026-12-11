@@ -14910,8 +14910,6 @@ def render_shortage_dashboard(
             rework_available = rework_text.ne("") & ~rework_text.str.lower().isin(INVALID_CATEGORY_VALUES)
             p_view.loc[rework_available & (p_view["확인구분"].astype(str).str.strip() == ""), "확인구분"] = "재작업가능"
 
-        with PerfTimer("shortage_main_pia_classification", rows=len(p_view), cols=len(p_view.columns)):
-            p_view = add_pia_order_classification(p_view)
         brand_labels = p_view[BRAND_COL].map(clean_text_value) if BRAND_COL in p_view.columns else pd.Series("", index=p_view.index)
         brand_labels = brand_labels.replace({"": UNKNOWN_BRAND_LABEL})
         p_view[BRAND_COL] = brand_labels
@@ -14919,19 +14917,15 @@ def render_shortage_dashboard(
         brand_qty_source = parse_mixed_numeric(p_view.get("부족수량", pd.Series(0, index=p_view.index))).fillna(0)
         brand_count_map = p_view.assign(_brand_qty=brand_qty_source).groupby(BRAND_COL)["_brand_qty"].sum().to_dict()
         brand_count_map["전체"] = float(brand_qty_source.sum())
-        brand_pills_key = "shortage_brand_pills_v1"
-        prepare_multi_pill_state(brand_pills_key, brand_options)
-        selected_brand_options = finalize_multi_pill_selection(
-            brand_pills_key,
-            st.pills(
+        selected_brand_options = tuple(
+            st.multiselect(
                 "브랜드명",
-                options=brand_options,
-                selection_mode="multi",
-                key=brand_pills_key,
-                on_change=sync_multi_pill_state,
-                args=(brand_pills_key,),
+                options=brand_options[1:],
+                default=[],
+                key="shortage_brand_multiselect_v1",
                 format_func=lambda option: format_pill_label(option, brand_count_map),
-            ),
+                help="선택하지 않으면 전체 브랜드를 표시합니다. 여러 브랜드를 동시에 선택할 수 있습니다.",
+            )
         )
         with PerfTimer("shortage_main_brand_filter", rows=len(p_view)):
             p_view = filter_by_brand_name(p_view, selected_brand_options)
