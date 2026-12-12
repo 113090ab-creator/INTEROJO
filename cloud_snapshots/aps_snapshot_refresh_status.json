@@ -1,15 +1,15 @@
 {
-  "checked_at": "2026-12-12 08:34:07",
+  "checked_at": "2026-12-12 09:41:17",
   "status": "PUBLISHED",
-  "run_id": "48896949918",
+  "run_id": "48907399402",
   "run_attempt": "1",
-  "run_number": "701",
+  "run_number": "702",
   "workflow": "Refresh APS snapshots",
   "job": "refresh",
   "actor": "113090ab-creator",
   "ref_name": "main",
-  "sha": "e4764af62ef7ebf52d261a35394a827d73659106",
-  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/48896949918",
+  "sha": "2b6e308ccc6304353da3b7b6748fc4579abce624",
+  "run_url": "https://github.com/113090ab-creator/INTEROJO/actions/runs/48907399402",
   "api_updated_at": "2026-12-12 07:00:02",
   "wip_api_updated_at": "2026-12-12 07:16:34",
   "slot_key": "2026-12-12 AM",
@@ -22,13 +22,8 @@
     "S관",
     "전체"
   ],
-  "results": {
-    "WIP": "staged rows=32,199 updated_at=2026-12-12 07:16:34",
-    "C관": "staged rows=5,539 updated_at=2026-12-12 07:00:02",
-    "A관": "staged rows=3,902 updated_at=2026-12-12 07:00:02",
-    "S관": "staged rows=17,795 updated_at=2026-12-12 07:00:02",
-    "전체": "staged rows=28,761 updated_at=2026-12-12 07:00:02"
-  },
+  "skipped": true,
+  "reason": "target validated snapshot set is already published",
   "current_set": {
     "set_id": "aps_20261212_am_plan070002_wip071634_55c9cd75",
     "slot_key": "2026-12-12 AM",
