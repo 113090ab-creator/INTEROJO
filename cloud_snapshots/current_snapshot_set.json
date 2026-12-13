@@ -1,9 +1,9 @@
 {
-  "set_id": "aps_20261213_am_plan065835_wip070949_f4cf1c19",
-  "slot_key": "2026-12-13 AM",
-  "manifest_path": "sets/aps_20261213_am_plan065835_wip070949_f4cf1c19/manifest.json",
-  "plan_updated_at": "2026-12-13 06:58:35",
-  "wip_updated_at": "2026-12-13 07:09:49",
-  "bom_updated_at": "2026-12-13 08:21:06",
-  "published_at": "2026-12-13 08:22:44"
+  "set_id": "aps_20261213_pm_plan143108_wip144453_6c23c375",
+  "slot_key": "2026-12-13 PM",
+  "manifest_path": "sets/aps_20261213_pm_plan143108_wip144453_6c23c375/manifest.json",
+  "plan_updated_at": "2026-12-13 14:31:08",
+  "wip_updated_at": "2026-12-13 14:44:53",
+  "bom_updated_at": "2026-12-13 16:43:30",
+  "published_at": "2026-12-13 16:46:02"
 }
