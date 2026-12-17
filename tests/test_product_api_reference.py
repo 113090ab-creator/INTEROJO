@@ -158,6 +158,59 @@ class ProductApiReferenceTests(unittest.TestCase):
         self.assertEqual(refreshed.loc[0, "R코드"], "R0108-02.75SOB")
         self.assertEqual(refreshed.loc[0, "Q코드"], "Q0108-02.75SOB")
 
+    def test_loaded_snapshot_exact_bom_mapping_does_not_append_p_code_variant_suffix(self) -> None:
+        snapshot = pd.DataFrame(
+            {
+                "품목코드": ["P0005A8.60-01.00", "P0005A8.60-10.50"],
+                "제품명": ["1-DAY(OPTIC CENTER)", "1-DAY(OPTIC CENTER)"],
+                "R코드": ["R30818.60-01.00", "R30818.60-10.50"],
+                "Q코드": ["Q30818.60-01.00", "Q30818.60-10.50"],
+            }
+        )
+        local_maps = (
+            {"P0005": "R3081"},
+            {"P0005": "Q3081"},
+            {
+                "P0005A8.60-01.00": "R3081-01.00",
+                "P0005A8.60-10.50": "R3081-10.50",
+            },
+            {
+                "P0005A8.60-01.00": "Q3081-01.00",
+                "P0005A8.60-10.50": "Q3081-10.50",
+            },
+        )
+
+        with mock.patch.object(app, "load_bom_base_code_maps", return_value=local_maps):
+            refreshed = app.refresh_snapshot_process_codes_from_local_bom(snapshot)
+
+        self.assertEqual(refreshed["R코드"].tolist(), ["R3081-01.00", "R3081-10.50"])
+        self.assertEqual(refreshed["Q코드"].tolist(), ["Q3081-01.00", "Q3081-10.50"])
+
+    def test_loaded_snapshot_display_repairs_exact_bom_codes(self) -> None:
+        snapshot = pd.DataFrame(
+            {
+                "품목코드": ["P0005A8.60-01.00"],
+                "제품명": ["1-DAY(OPTIC CENTER)"],
+                "R코드": ["R30818.60-01.00"],
+                "Q코드": ["Q30818.60-01.00"],
+            }
+        )
+        local_maps = (
+            {"P0005": "R3081"},
+            {"P0005": "Q3081"},
+            {"P0005A8.60-01.00": "R3081-01.00"},
+            {"P0005A8.60-01.00": "Q3081-01.00"},
+        )
+
+        with (
+            mock.patch.object(app, "load_bom_base_code_maps", return_value=local_maps),
+            mock.patch.object(app, "load_product_names_api_lookup", return_value=app.empty_product_info_lookup()),
+        ):
+            refreshed = app.enrich_loaded_shortage_snapshot_for_display(snapshot)
+
+        self.assertEqual(refreshed.loc[0, "R코드"], "R3081-01.00")
+        self.assertEqual(refreshed.loc[0, "Q코드"], "Q3081-01.00")
+
     def test_old_snapshot_is_not_considered_current_when_bom_timestamp_changed(self) -> None:
         with (
             mock.patch.object(app, "is_plan_api_configured", return_value=True),

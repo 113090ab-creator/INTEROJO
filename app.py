@@ -3079,16 +3079,22 @@ def apply_product_master_reference(
     return result
 
 
-def refresh_snapshot_process_codes_from_bom_api(df: pd.DataFrame) -> pd.DataFrame:
-    """Refresh stored snapshot R/Q codes from the current BOM API.
+def refresh_snapshot_process_codes_from_bom_maps(
+    df: pd.DataFrame,
+    bom_maps: tuple[dict[str, str], dict[str, str], dict[str, str], dict[str, str]],
+) -> pd.DataFrame:
+    """Repair stored snapshot R/Q codes using base and exact BOM maps.
 
-    This is a targeted repair helper for callers that intentionally need to
-    inspect an already-loaded snapshot. The normal production path avoids
-    making hundreds of per-code API calls: a stale snapshot is bypassed and
-    rebuilt through the live shortage pipeline instead. Existing stored values
-    are retained when the API has no mapping for a code or is unavailable.
+    Exact ``TO_ITEM_ID`` mappings must win over the base-code merge. Otherwise
+    a code such as ``P0005A8.60-01.00`` can incorrectly become
+    ``R30818.60-01.00`` by combining the mapped base ``R3081`` with the
+    inferred P-code suffix. The exact BOM row says ``R3081-01.00``.
     """
-    if not isinstance(df, pd.DataFrame) or df.empty or not is_plan_api_configured():
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return df
+
+    bom_r_base_map, bom_q_base_map, bom_r_exact_map, bom_q_exact_map = bom_maps
+    if not any(bom_maps):
         return df
 
     result = df.copy()
@@ -3098,10 +3104,6 @@ def refresh_snapshot_process_codes_from_bom_api(df: pd.DataFrame) -> pd.DataFram
 
     item_codes = result[item_col].map(normalize_item_code_value)
     code5 = item_codes.str[:5]
-    api_maps = load_api_bom_maps_for_code5s(code5.tolist())
-    bom_r_base_map, bom_q_base_map, bom_r_exact_map, bom_q_exact_map = api_maps
-    if not any(api_maps):
-        return result
 
     current_r = (
         result["R코드"].map(clean_text_value)
@@ -3141,6 +3143,29 @@ def refresh_snapshot_process_codes_from_bom_api(df: pd.DataFrame) -> pd.DataFram
         refresh_code(item, base, inferred, current, bom_q_base_map, bom_q_exact_map, "Q")
         for item, base, inferred, current in zip(item_codes, code5, inferred_q, current_q)
     ]
+    return result
+
+
+def refresh_snapshot_process_codes_from_bom_api(df: pd.DataFrame) -> pd.DataFrame:
+    """Refresh stored snapshot R/Q codes from the current BOM API.
+
+    This is a targeted repair helper for callers that intentionally need to
+    inspect an already-loaded snapshot. The normal production path avoids
+    making hundreds of per-code API calls: a stale snapshot is bypassed and
+    rebuilt through the live shortage pipeline instead. Existing stored values
+    are retained when the API has no mapping for a code or is unavailable.
+    """
+    if not isinstance(df, pd.DataFrame) or df.empty or not is_plan_api_configured():
+        return df
+
+    item_col = pick_first_existing_column(df.columns.tolist(), ["품목코드", "생산코드"])
+    if item_col is None:
+        return df
+
+    item_codes = df[item_col].map(normalize_item_code_value)
+    code5 = item_codes.str[:5]
+    api_maps = load_api_bom_maps_for_code5s(code5.tolist())
+    result = refresh_snapshot_process_codes_from_bom_maps(df, api_maps)
     if "R코드 제품명" in result.columns:
         result["R코드 제품명"] = result["R코드 제품명"].where(
             result["R코드 제품명"].map(clean_text_value).ne(""), result.get("제품명", "-")
@@ -3148,10 +3173,42 @@ def refresh_snapshot_process_codes_from_bom_api(df: pd.DataFrame) -> pd.DataFram
     return result
 
 
+def refresh_snapshot_process_codes_from_local_bom(
+    df: pd.DataFrame, base_dir: Path = BASE_DIR
+) -> pd.DataFrame:
+    """Repair a published snapshot from the checked-in BOM reference.
+
+    Published snapshots can be displayed before a live BOM API refresh. Apply
+    the local exact BOM mapping at display time so an older snapshot cannot
+    show a synthetic R/Q code when the reference workbook has the exact row.
+    """
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return df
+
+    item_col = pick_first_existing_column(df.columns.tolist(), ["품목코드", "생산코드"])
+    if item_col is None:
+        return df
+    if "R코드" not in df.columns and "Q코드" not in df.columns:
+        return df
+    item_codes = df[item_col].map(normalize_item_code_value)
+    if not item_codes.str.startswith("P", na=False).any():
+        return df
+
+    try:
+        local_maps = load_bom_base_code_maps(Path(base_dir))
+    except Exception:
+        return df
+    return refresh_snapshot_process_codes_from_bom_maps(df, local_maps)
+
+
 def enrich_loaded_shortage_snapshot_for_display(df: pd.DataFrame) -> pd.DataFrame:
     if not isinstance(df, pd.DataFrame) or df.empty:
         return df
     result = repair_korean_mojibake_dataframe(df.copy())
+    # A published shortage snapshot may predate the exact-BOM override. Repair
+    # it before display so the user does not see a synthetic code such as
+    # R30818.60-01.00 for the exact BOM item P0005A8.60-01.00.
+    result = refresh_snapshot_process_codes_from_local_bom(result)
     result = ensure_plan_customer_column(result)
     result = ensure_order_status_display_columns(result)
     product_info = load_product_names_api_lookup()
