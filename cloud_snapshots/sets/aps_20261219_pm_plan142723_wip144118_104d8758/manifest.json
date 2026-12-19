@@ -1,0 +1,127 @@
+{
+  "set_id": "aps_20261219_pm_plan142723_wip144118_104d8758",
+  "slot_key": "2026-12-19 PM",
+  "plan_updated_at": "2026-12-19 14:27:23",
+  "wip_updated_at": "2026-12-19 14:41:18",
+  "bom_updated_at": "2026-12-19 16:50:40",
+  "created_at": "2026-12-19 16:50:37",
+  "sites": [
+    "C관",
+    "A관",
+    "S관",
+    "전체"
+  ],
+  "sources": {
+    "plan": {
+      "label": "APS API (2026-12-19 14:27:23)"
+    },
+    "wip": {
+      "label": "APS WIP 정리 스냅샷 (2026-12-19 14:41:18; WH_NAME 사출창고, 분리창고, 검사접착, 누수규격검사)"
+    },
+    "bom": {
+      "endpoint": "/api/bom-explosion",
+      "updated_at": "2026-12-19 16:50:40"
+    }
+  },
+  "files": {
+    "wip_inventory_snapshot.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/wip_inventory_snapshot.csv.gz",
+      "rows": 31558,
+      "checksum": "d8efc4e4e3912dce6e0b2b2e3b01cc4640e6615ccb555b4ac857ae933a869c5f"
+    },
+    "aps_plan_operations_csite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/aps_plan_operations_csite.csv.gz",
+      "rows": 11809,
+      "checksum": "f29910afcb2367cafc4d988a36c2e2872fd6cd9c06d0669fd2c1a995a8e1f41b"
+    },
+    "shortage_snapshot_csite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_snapshot_csite.csv.gz",
+      "rows": 6765,
+      "checksum": "96b9ba4e922effce39aaf0089476f182af956fa73cdb8500e82a857e7709a3aa"
+    },
+    "shortage_file_info_csite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_file_info_csite.csv.gz",
+      "rows": 1,
+      "checksum": "c150631d00b24a4602ff3b79d5e440f7b27c7c5a63401b8382e4ddbee2b13941"
+    },
+    "process_map_csite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/process_map_csite.csv.gz",
+      "rows": 5,
+      "checksum": "2cf683aa445acedc2a882b3f74412f41504bd545726cba9590fca4af9a06d5b9"
+    },
+    "aps_plan_operations_asite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/aps_plan_operations_asite.csv.gz",
+      "rows": 7265,
+      "checksum": "826fdcbfee10d395f4aff581e35d5bcec8b96709fac13609daa440b0dc11b922"
+    },
+    "shortage_snapshot_asite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_snapshot_asite.csv.gz",
+      "rows": 3532,
+      "checksum": "aa959d26dc5e29152b26066996be610b88ee0968fd952460ce10a0d9af3c884b"
+    },
+    "shortage_file_info_asite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_file_info_asite.csv.gz",
+      "rows": 1,
+      "checksum": "32265e04270c8400eb887582b758ef72560b97c6522dc82ece4bd60f096c6661"
+    },
+    "process_map_asite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/process_map_asite.csv.gz",
+      "rows": 5,
+      "checksum": "e27994ce064ef0838d0ad3547266fb6b42e59431c8420dc7aca0bd133604ac87"
+    },
+    "aps_plan_operations_ssite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/aps_plan_operations_ssite.csv.gz",
+      "rows": 30391,
+      "checksum": "2a77e65c40c90e2f5ea5125cef63a18cebd2871d61e0ec8cfd54ea4bc186726c"
+    },
+    "shortage_snapshot_ssite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_snapshot_ssite.csv.gz",
+      "rows": 17856,
+      "checksum": "4a9206db07ed0a0e776827db990a2acd869cfc65901c9cb2387960cd108681be"
+    },
+    "shortage_file_info_ssite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_file_info_ssite.csv.gz",
+      "rows": 1,
+      "checksum": "7476c2ffba2a194f54f51c9ea249941e9722cdcf2188b1d72b0e414f1df90a8b"
+    },
+    "process_map_ssite.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/process_map_ssite.csv.gz",
+      "rows": 5,
+      "checksum": "029608bbbd62e6bc2ef53c5d854f74258a7d9d3f2320bb827bbbc20ac7571333"
+    },
+    "aps_plan_operations.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/aps_plan_operations.csv.gz",
+      "rows": 51004,
+      "checksum": "c2a650cb94589b5a0b9e505e0201bde092cde85d881ae0732cfe5049c8e507fd"
+    },
+    "shortage_snapshot.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_snapshot.csv.gz",
+      "rows": 28868,
+      "checksum": "d78a004a8863db573462460200d06a0e4fc229ad807ac617d69d83efd75280c1"
+    },
+    "shortage_file_info.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/shortage_file_info.csv.gz",
+      "rows": 1,
+      "checksum": "dfe3032ffce1cd7f1cd54b4b8bc52a31ef33624689d3adb39c3b9c672eeca1de"
+    },
+    "process_map.csv.gz": {
+      "path": "sets/aps_20261219_pm_plan142723_wip144118_104d8758/process_map.csv.gz",
+      "rows": 5,
+      "checksum": "032517eebebf97409e8c1a2eaa431d4587d775d1cca0b0d857638ebf857261ee"
+    }
+  },
+  "row_counts": {
+    "wip": 31558,
+    "plan_C관": 11809,
+    "shortage_C관": 6765,
+    "plan_A관": 7265,
+    "shortage_A관": 3532,
+    "plan_S관": 30391,
+    "shortage_S관": 17856,
+    "plan_전체": 51004,
+    "shortage_전체": 28868
+  },
+  "validation": {
+    "status": "passed"
+  }
+}
