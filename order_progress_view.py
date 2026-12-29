@@ -207,6 +207,24 @@ def render_months(rows: list, month: str) -> None:
 
 def render_orders(root: Path | None, excel_builder) -> None:
     public = root is None
+    st.html("""
+        <style>
+        .shortage-heading [role="heading"] {
+            font-size: 27px; font-weight: 800; color: #172D50; letter-spacing: -0.04em;
+        }
+        .order-sources {
+            display: flex; flex-wrap: wrap; gap: 4px 24px; padding-bottom: 8px;
+            font-size: 14px; color: #52647D;
+        }
+        button[data-testid="stBaseButton-segmented_controlActive"] {
+            color: white; border-color: #244772; background: #244772;
+        }
+        @media (max-width: 760px) {
+            .shortage-heading [role="heading"] {font-size: 20px}
+            .order-sources, .st-key-order_view button p {font-size: 13px}
+        }
+        </style>
+    """)
     with st.container(horizontal=True, vertical_alignment="center"):
         with st.container():
             st.markdown(

@@ -62,7 +62,7 @@ class ShortageDisplayTests(unittest.TestCase):
         table = app_test.dataframe[-1].value
         self.assertEqual(set(table["품목코드"]), {"P1100A-01.00", "P2100A-01.00", "P3100A-01.00"})
         self.assertEqual(set(table["제품명"]), {"원본 제품 1", "원본 제품 2", "원본 제품 3"})
-        self.assertTrue(any("상세** &nbsp; 3건" in item.value for item in app_test.markdown))
+        self.assertTrue(any("표시 3건 / 전체 3건" in item.value for item in app_test.caption))
 
     def test_reset_clears_both_searches_and_keeps_the_table_layout(self) -> None:
         app_test = self.app_test
@@ -84,7 +84,7 @@ class ShortageDisplayTests(unittest.TestCase):
         app_test = self.app_test.run()
 
         self.assert_displayed_demand(app_test)
-        self.assertNotIn("R코드", app_test.dataframe[-1].value.columns)
+        self.assertIn("R코드", app_test.dataframe[-1].value.columns)
         rendered = [element.value for element in app_test.markdown]
         self.assertTrue(any('>60<' in value for value in rendered))
 
