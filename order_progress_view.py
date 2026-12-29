@@ -11,7 +11,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from order_progress import read_report
-from published_orders import load_public_report
+from published_orders import latest_report, load_public_report, read_remote_report
 from rework_targets import TARGET, load_targets, match_targets, read_targets, save_targets
 
 
@@ -35,6 +35,20 @@ MONTHLY = [
 @st.cache_data(ttl=300, max_entries=2, show_spinner="C관 APS와 수주 원장을 대조하고 있습니다.")
 def load_report(root: Path) -> dict:
     return read_report(root)
+
+
+@st.cache_data(ttl=240, max_entries=1, show_spinner=False)
+def remote_report():
+    return read_remote_report()
+
+
+@st.fragment(run_every=300)
+def refresh_public_orders():
+    previous = st.session_state.get("published_order_view")
+    fresh = latest_report(previous, load_public_report(), remote_report())
+    st.session_state["published_order_view"] = fresh
+    if previous is not None and fresh != previous:
+        st.rerun()
 
 
 def filter_rows(report: dict, view: str, month: str, query: str) -> list:
@@ -69,7 +83,7 @@ def manage_targets(report, excel_builder):
     with st.popover("재작업 목록", icon=":material/assignment:"):
         st.markdown(f"**등록 목록 {len(entries):,}행 · 재작업대상 {len(matches):,}건**")
         download_targets(checks, excel_builder)
-        st.caption("모든 시트에서 이니셜과 도수를 포함한 대상 품목코드를 대조합니다. 목록은 이 PC에 저장되며 생산수량에 더하거나 빼지 않습니다.")
+        st.caption("모든 시트의 이니셜과 도수 포함 품목코드를 대조합니다. 자동 게시가 켜진 PC에서 목록을 변경하면 LOT와 대조 결과도 전체 공개됩니다. 생산수량에는 영향을 주지 않습니다.")
         for name in dict.fromkeys(row["파일"] for row in entries):
             st.text(name)
         files = st.file_uploader("최신 목록 선택", type=["xlsx"], accept_multiple_files=True,
@@ -205,7 +219,7 @@ def render_months(rows: list, month: str) -> None:
     )
 
 
-def render_orders(root: Path | None, excel_builder) -> None:
+def render_orders(root: Path | None, excel_builder, *, auto_refresh=False) -> None:
     public = root is None
     st.html("""
         <style>
@@ -234,7 +248,11 @@ def render_orders(root: Path | None, excel_builder) -> None:
         if st.button("최신 조회", icon=":material/refresh:", key="orders_refresh") and not public:
             load_report.clear()
     try:
-        report = load_public_report() if public else load_report(root)
+        if public and auto_refresh:
+            refresh_public_orders()
+            report = st.session_state["published_order_view"]
+        else:
+            report = load_public_report() if public else load_report(root)
     except (OSError, ValueError, TimeoutExpired, KeyError) as exc:
         st.error("게시된 오더 자료를 불러오지 못했습니다." if public else f"99. DB에서 오더를 불러오지 못했습니다. {exc}")
         return
@@ -249,6 +267,8 @@ def render_orders(root: Path | None, excel_builder) -> None:
     )
     if report["asof"][:10] != datetime.now(timezone(timedelta(hours=9))).date().isoformat():
         st.warning("오늘 기준 APS가 없어 마지막 수집본을 표시합니다. 기준일을 확인하세요.")
+    if report.get("collected") and report["orders_at"] > report["collected"]:
+        st.caption("수주가 APS 수집 이후 갱신되었습니다. 부족수량은 표시된 APS 기준입니다.")
     months = ["전체", *[row[0] for row in report["monthly"][:-1]]]
     month = st.session_state.get("order_month", "전체")
     if month not in months:
@@ -332,8 +352,7 @@ def render_orders(root: Path | None, excel_builder) -> None:
         st.caption("진도율 = (오더수량 − 공정별 부족수량) ÷ 오더수량 × 100　·　부족이 오더 이상이면 0%, 기준수량 미확인 시 —")
     with st.expander("수량 기준과 데이터 출처"):
         st.write("월별·거래처별 오더 진도율은 안전재고를 제외합니다. 품목별 내역의 기준수량은 수주 오더수량이며, 국내 생산요청 건은 원장의 요청수량입니다.")
-        st.write("C관 APS와 해당 수집 시점까지의 수주 API 자료를 사용합니다. 최신 조회는 마지막으로 게시된 자료를 다시 읽습니다." if public else
-                 "99. DB에 저장된 C관 APS와 해당 수집 시점까지의 수주 API 자료를 사용합니다. 최신 조회는 저장된 자료를 다시 읽습니다.")
+        st.write("99. DB에서 정상 수집된 C관 APS와 수주 API 자료를 사용합니다. 각 자료의 기준시각은 상단에 표시됩니다.")
         st.write("C관 누수규격 공정과 동일한 APS 수요의 타관 사출을 더해 사출 진도율을 계산합니다. 포장만 C관에서 하는 타관 제품은 제외합니다.")
         st.write("한 도수라도 등록 목록에 있으면 품목 행에 재작업대상을 표시합니다. 행의 수량은 해당 품목 전체 기준입니다. 대상 도수와 LOT는 목록 대조 내역에서 확인하세요.")
         st.write("전산 처리 완료 여부는 자동 판정하지 않습니다. 재작업 표시는 등록된 목록 기준입니다.")

@@ -18465,7 +18465,7 @@ def main() -> None:
                                                 "shortage_snapshot_site_prefilter_v1", "shortage_api_site_prefilter_v1",
                                                 "shortage_compact_table", "production_targets_only"}:
                 st.session_state[key] = st.session_state[key]
-        render_orders(archive, order_excel_bytes)
+        render_orders(archive, order_excel_bytes, auto_refresh=STREAMLIT_CLOUD_RUNTIME)
         return
     hero.markdown(
         """

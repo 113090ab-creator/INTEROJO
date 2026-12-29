@@ -2,7 +2,10 @@
 
 import json
 import os
+import sqlite3
 from collections import Counter, defaultdict
+from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 import subprocess
 import sys
@@ -91,6 +94,45 @@ def link_operations(rows, items, c_site, normalize):
     return sorted(aliases), external
 
 
+class CollectionPending(ValueError):
+    """Do not publish a partially collected set of monthly order files."""
+
+
+def collection_state(root: Path) -> dict:
+    uri = (root / "db/business.sqlite3").resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=5)) as db:
+        db.execute("BEGIN")
+        if db.execute("SELECT 1 FROM runs WHERE finished_at IS NULL LIMIT 1").fetchone():
+            raise CollectionPending("수집이 진행 중입니다.")
+        state = {}
+        for job in ("aps-plan", "order-status-detail", "prod-request-domestic"):
+            last = db.execute("""
+                SELECT j.id, j.status, j.at, r.status FROM job_results j
+                JOIN runs r ON r.id=j.run_id
+                WHERE j.job=? AND j.status!='skipped' ORDER BY j.id DESC LIMIT 1
+            """, (job,)).fetchone()
+            observed = db.execute("""
+                SELECT MAX(o.observed_at) FROM snapshot_observations o
+                JOIN snapshots s ON s.id=o.snapshot_id WHERE s.job=?
+            """, (job,)).fetchone()[0]
+            if (not last or last[1] != "passed" or last[3] == "interrupted"
+                    or not observed or observed > last[2]):
+                raise CollectionPending(f"{job} 수집 완료 확인 대기")
+            state[job] = [last[0], observed]
+        return state
+
+
+def latest_order_sources(snapshot, state, source_reader):
+    # Preserve the actual APS observation time, even on a sales-only refresh.
+    sources = source_reader(snapshot)
+    cutoff = max(state[job][1] for job in ("order-status-detail", "prod-request-domestic"))
+    if cutoff > snapshot.collected:
+        recent = source_reader(replace(snapshot, collected=cutoff))
+        for job in ("order-status-detail", "prod-request-domestic"):
+            sources[job] = recent[job]
+    return sources
+
+
 def collect_report(root: Path) -> dict:
     """Run only in the isolated reader. No live API requests or snapshot writes."""
     sys.path.insert(0, str(root))
@@ -98,7 +140,10 @@ def collect_report(root: Path) -> dict:
     import shortage_metrics as metrics
     from daily_report import c_site, txt
 
+    state = collection_state(root)
     snapshot = model.snapshots()[0]
+    if not snapshot.active or snapshot.collected != state["aps-plan"][1]:
+        raise CollectionPending("활성 APS 수집본을 확인해 주세요.")
     keys = set()
     items = model.load(snapshot, keys)
     # Use the same verified all-site file as the C-site calculation, never a
@@ -111,9 +156,11 @@ def collect_report(root: Path) -> dict:
     if not any(row[0] == current_month for row in monthly):
         monthly = sorted(monthly[:-1] + [(current_month, 0, 0, 0, 0, 0, 0)]) + monthly[-1:]
     months = [row[0] for row in monthly[:-1]]
-    sources = metrics.sources(snapshot)
+    sources = latest_order_sources(snapshot, state, metrics.sources)
     volumes, quantities = metrics.orders(snapshot, sources, keys, set(months), items)
     details = metrics.detail_rows(items, quantities, model.ALL)
+    if collection_state(root) != state:
+        raise CollectionPending("집계 중 수집 자료가 변경되었습니다.")
     return {
         "asof": snapshot.asof,
         "collected": snapshot.collected,
