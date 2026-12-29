@@ -301,7 +301,6 @@ ITEM_INVENTORY_LEDGER_ENDPOINT = "/api/item-inventory-ledger"
 PURCHASE_REQUESTS_ENDPOINT = "/api/purchase-requests"
 BOM_API_PREFIX_ROW_LIMIT = 3000
 BOM_API_SINGLE_ROW_LIMIT = 500
-BOM_API_MAX_PREFIX_GROUPS = 80
 APS_PLAN_SHORTAGE_OPERATIONS = ("10", "20", "45", "55", "80")
 APS_PLAN_FLOW_OPERATIONS = ("10", "80")
 EFFECTIVE_PRODUCTION_OPERATIONS = ("10", "80")
@@ -3201,24 +3200,86 @@ def refresh_snapshot_process_codes_from_local_bom(
     return refresh_snapshot_process_codes_from_bom_maps(df, local_maps)
 
 
-def enrich_loaded_shortage_snapshot_for_display(df: pd.DataFrame) -> pd.DataFrame:
+def align_bom_process_variants(
+    df: pd.DataFrame,
+    *,
+    base_maps: tuple[dict[str, str], dict[str, str]] | None = None,
+    check_missing: bool = False,
+) -> pd.DataFrame:
+    """Use the unique APS variant for a demand only within its BOM process family."""
+    if not {"품목코드", "수요품목코드", "R코드", "Q코드"}.issubset(df):
+        return df
+    items = df["품목코드"].map(normalize_item_code_value)
+    demand = df["수요품목코드"].map(normalize_item_code_value)
+    sales = items.str.startswith("P") & demand.map(is_valid_reference_text)
+    if not sales.any():
+        return df
+    result = df.copy()
+    variants = {}
+    missing = set()
+    for prefix in ("R", "Q"):
+        col = prefix + "코드"
+        processes = items.str.startswith(prefix) & demand.ne("")
+        pairs = pd.DataFrame({"demand": demand[processes], "item": items[processes]}).drop_duplicates()
+        unique = pairs.drop_duplicates("demand", keep=False).set_index("demand")["item"]
+        actual = demand[sales].map(unique).fillna("")
+        variants[col] = actual
+        if check_missing:
+            # Older snapshots stopped querying after 80 prefixes. Only recheck
+            # inferred codes whose family conflicts with the actual APS operation.
+            stored = result.loc[sales, col].map(clean_text_value)
+            inferred = items[sales].map(lambda code: map_demand_code_to_process_code(code, prefix))
+            conflict = actual.ne("") & actual.str[:5].ne(stored.str[:5]) & stored.eq(inferred)
+            missing.update(items.loc[actual.index[conflict]].str[:5])
+    if missing:
+        maps = load_api_bom_maps_for_code5s(sorted(missing))
+        result = refresh_snapshot_process_codes_from_bom_maps(result, maps)
+    for i, (col, actual) in enumerate(variants.items()):
+        stored = result.loc[sales, col].map(clean_text_value)
+        match = actual.ne("") & actual.str[:5].eq(stored.str[:5])
+        if base_maps is not None:
+            match &= actual.str[:5].eq(items[sales].str[:5].map(base_maps[i]))
+        else:
+            # Preserve exact codes already supplied by the BOM API.
+            inferred = items[sales].map(lambda code: map_demand_code_to_process_code(code, col[0]))
+            generated = [
+                merge_mapped_base_code(code, base, col[0]) for code, base in zip(inferred, stored.str[:5])
+            ]
+            match &= stored.eq(generated)
+        result.loc[actual.index[match], col] = actual[match]
+    return result
+
+
+def enrich_loaded_shortage_snapshot_for_display(
+    df: pd.DataFrame, *, published_bom: bool = False, variants_resolved: bool = False
+) -> pd.DataFrame:
     if not isinstance(df, pd.DataFrame) or df.empty:
         return df
     result = repair_korean_mojibake_dataframe(df.copy())
-    # A published shortage snapshot may predate the exact-BOM override. Repair
-    # it before display so the user does not see a synthetic code such as
-    # R30818.60-01.00 for the exact BOM item P0005A8.60-01.00.
-    result = refresh_snapshot_process_codes_from_local_bom(result)
-    result = ensure_plan_customer_column(result)
-    result = ensure_order_status_display_columns(result)
-    product_info = load_product_names_api_lookup()
+    if not published_bom:
+        result = refresh_snapshot_process_codes_from_bom_api(result)
+    if not variants_resolved:
+        result = align_bom_process_variants(result, check_missing=published_bom)
+    product_cols = ["품목코드", "제품명", "API 매칭상태", "API 제품분류"]
+    complete = False
+    if published_bom and set(product_cols).issubset(result):
+        sales = result.loc[result["품목코드"].astype(str).str.startswith("P"), product_cols]
+        complete = (
+            sales["API 매칭상태"].fillna("").eq(API_PRODUCT_STATUS_EXACT).all()
+            and sales["제품명"].map(is_valid_reference_text).all()
+            and sales["API 제품분류"].map(is_valid_reference_text).all()
+            and not sales["제품명"].eq(sales["품목코드"].str[:5]).any()
+        )
+    product_info = empty_product_info_lookup() if complete else load_product_names_api_lookup()
     if not product_info.empty:
         # Older cloud snapshots may have captured sale_cd (for example P0013)
         # as 제품명. Re-apply the current product master at display time so
         # those rows are corrected without requiring a snapshot rebuild.
         result = apply_product_master_reference(result, product_info)
     result = apply_api_product_categories(result, product_info)
-    result = apply_product_brand_reference(result, BASE_DIR, build_reference_refresh_key(BASE_DIR))
+    brand = find_product_brand_reference_file(BASE_DIR)
+    brand_key = f"{brand.name}:{brand.stat().st_mtime_ns}" if brand else "brand:missing"
+    result = apply_product_brand_reference(result, BASE_DIR, brand_key)
     return apply_customer_confirmation_columns(result)
 
 
@@ -5293,8 +5354,22 @@ def load_cloud_shortage_snapshot(site_filter: str = "전체") -> tuple[pd.DataFr
         published_info_name = get_published_snapshot_set_file_name(info_name)
         published_process_name = get_published_snapshot_set_file_name(process_name)
     snapshot_df = load_cloud_snapshot_csv(published_snapshot_name)
+    manifest = get_published_snapshot_set_manifest()
+    sources = manifest.get("sources")
+    bom = sources.get("bom") if isinstance(sources, dict) else None
+    published_bom = (
+        isinstance(bom, dict)
+        and published_snapshot_name == snapshot_set_file_name(manifest.get("set_id"), snapshot_name)
+        and bom.get("endpoint") == BOM_EXPLOSION_ENDPOINT
+        and clean_text_value(manifest.get("bom_updated_at")) not in ("", "-")
+        and {"R코드", "Q코드"}.issubset(snapshot_df)
+    )
     return (
-        enrich_loaded_shortage_snapshot_for_display(snapshot_df),
+        enrich_loaded_shortage_snapshot_for_display(
+            snapshot_df,
+            published_bom=published_bom,
+            variants_resolved=published_bom and bom.get("aps_variants") is True,
+        ),
         load_cloud_snapshot_csv(published_info_name),
         load_cloud_snapshot_csv(published_process_name),
     )
@@ -5382,7 +5457,11 @@ def build_validated_snapshot_set_manifest(
         "sources": {
             "plan": {"label": f"APS API ({format_reference_timestamp(plan_updated_at)})"},
             "wip": {"label": clean_text_value(wip_source_label)},
-            "bom": {"endpoint": BOM_EXPLOSION_ENDPOINT, "updated_at": clean_text_value(bom_updated_at)},
+            "bom": {
+                "endpoint": BOM_EXPLOSION_ENDPOINT,
+                "updated_at": clean_text_value(bom_updated_at),
+                "aps_variants": True,
+            },
         },
         "files": files,
         "row_counts": row_counts,
@@ -7133,15 +7212,13 @@ def collapse_duplicate_p_demand_rows(df: pd.DataFrame) -> pd.DataFrame:
                 return value
         return values.iloc[0] if not values.empty else ""
 
-    def max_numeric(values: pd.Series) -> float:
-        return float(parse_mixed_numeric(values).max())
-
     agg_map: dict[str, object] = {}
     for col in duplicate_rows.columns:
         if col in key_cols or col == row_order_col:
             continue
         if col in max_numeric_cols or pd.api.types.is_numeric_dtype(duplicate_rows[col]):
-            agg_map[col] = max_numeric
+            duplicate_rows[col] = parse_mixed_numeric(duplicate_rows[col]).astype(float)
+            agg_map[col] = "max"
         elif col in joined_text_cols:
             agg_map[col] = join_unique_text_values
         else:
@@ -7780,6 +7857,7 @@ def build_api_shortage_refresh_key(base_dir: Path, site_filter: str = "전체") 
         f"api-shortage:{APP_CACHE_VERSION}",
         f"site:{clean_text_value(site_filter) or '전체'}",
         build_shortage_api_refresh_key(site_filter),
+        f"bom:{get_plan_endpoint_updated_at(BOM_EXPLOSION_ENDPOINT)}",
     ]
     if should_use_aps_wip_api_for_inventory():
         parts.append(f"wip-snapshot:{build_cloud_snapshot_refresh_key(CURRENT_SNAPSHOT_SET_NAME, WIP_INVENTORY_SNAPSHOT_FILE)}")
@@ -8132,8 +8210,6 @@ def load_api_bom_maps_for_code5s(
     prefix_groups: dict[str, set[str]] = {}
     for code in missing_codes:
         prefix_groups.setdefault(code[:4], set()).add(code)
-    if len(prefix_groups) > BOM_API_MAX_PREFIX_GROUPS:
-        prefix_groups = dict(sorted(prefix_groups.items())[:BOM_API_MAX_PREFIX_GROUPS])
     attempted_codes = {code for codes in prefix_groups.values() for code in codes}
 
     api_key_hash = hashlib.sha256(get_plan_api_key().encode("utf-8")).hexdigest()[:12]
@@ -10521,6 +10597,7 @@ def build_api_shortage_data_from_frames(
     result["Q코드"] = [
         merge_mapped_base_code(inferred, mapped, "Q") for inferred, mapped in zip(inferred_q, mapped_q_base)
     ]
+    result = align_bom_process_variants(result, base_maps=(bom_r_base_map, bom_q_base_map))
     exact_r = result["품목코드"].map(bom_r_exact_map)
     exact_q = result["품목코드"].map(bom_q_exact_map)
     result.loc[exact_r.map(clean_text_value).ne(""), "R코드"] = exact_r[exact_r.map(clean_text_value).ne("")]
@@ -12723,8 +12800,7 @@ def build_filter_option_maps(
         ORDER_NO_COL,
         "부족수량",
     ]
-    source_df = apply_customer_confirmation_columns(df)
-    option_df = source_df[[c for c in required_cols if c in source_df.columns]].copy()
+    option_df = df[[c for c in required_cols if c in df.columns]].copy()
     if "부족수량" not in option_df.columns:
         option_df["부족수량"] = 0
     if "사이트코드" not in option_df.columns:
@@ -12788,7 +12864,7 @@ def filter_data(
     only_with_stock: bool,
     only_rework_available: bool,
 ) -> pd.DataFrame:
-    base_filtered = apply_customer_confirmation_columns(df)
+    base_filtered = df.copy()
     if "사이트코드" not in base_filtered.columns:
         base_filtered["사이트코드"] = "(미지정)"
     site_label = base_filtered["사이트코드"].astype(str).str.strip()
@@ -12887,6 +12963,8 @@ def apply_filters(
     locked_site_filter: str | None = None,
     show_reference_dates: bool = True,
 ) -> pd.DataFrame:
+    if not {CUSTOMER_GROUP_COL, CUSTOMER_CONFIRMATION_STATUS_COL, FINAL_CUSTOMER_COL}.issubset(df):
+        df = apply_customer_confirmation_columns(df)
     with st.sidebar:
         st.markdown('<div class="sidebar-section-title">필터</div>', unsafe_allow_html=True)
         st.caption(f"업데이트: {updated_at}")

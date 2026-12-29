@@ -195,7 +195,7 @@ class ProductApiReferenceTests(unittest.TestCase):
                 "Q코드": ["Q30818.60-01.00"],
             }
         )
-        local_maps = (
+        api_maps = (
             {"P0005": "R3081"},
             {"P0005": "Q3081"},
             {"P0005A8.60-01.00": "R3081-01.00"},
@@ -203,13 +203,82 @@ class ProductApiReferenceTests(unittest.TestCase):
         )
 
         with (
-            mock.patch.object(app, "load_bom_base_code_maps", return_value=local_maps),
+            mock.patch.object(app, "is_plan_api_configured", return_value=True),
+            mock.patch.object(app, "load_api_bom_maps_for_code5s", return_value=api_maps) as lookup,
+            mock.patch.object(app, "load_bom_base_code_maps") as workbook,
             mock.patch.object(app, "load_product_names_api_lookup", return_value=app.empty_product_info_lookup()),
         ):
             refreshed = app.enrich_loaded_shortage_snapshot_for_display(snapshot)
 
+        lookup.assert_called_once_with(["P0005"])
+        workbook.assert_not_called()
         self.assertEqual(refreshed.loc[0, "R코드"], "R3081-01.00")
         self.assertEqual(refreshed.loc[0, "Q코드"], "Q3081-01.00")
+
+    def test_complete_published_snapshot_does_not_query_reference_apis_or_bom_excel(self):
+        snapshot = pd.DataFrame({
+            "품목코드": ["P0005A8.60-01.00"], "제품명": ["Example"],
+            "API 매칭상태": [app.API_PRODUCT_STATUS_EXACT], "API 제품분류": ["1-Day_Sph"],
+            "R코드": ["R3081-01.00"], "Q코드": ["Q3081-01.00"],
+        })
+        with (
+            mock.patch.object(app, "load_api_bom_maps_for_code5s") as bom,
+            mock.patch.object(app, "load_product_names_api_lookup") as product,
+            mock.patch.object(app, "load_bom_base_code_maps") as workbook,
+        ):
+            view = app.enrich_loaded_shortage_snapshot_for_display(
+                snapshot, published_bom=True, variants_resolved=True
+            )
+        bom.assert_not_called()
+        product.assert_not_called()
+        workbook.assert_not_called()
+        self.assertEqual(view.loc[0, "R코드"], "R3081-01.00")
+
+    def test_bom_variants_require_unique_aps_code_and_matching_api_family(self):
+        snapshot = pd.DataFrame({
+            "품목코드": ["P0001A-02.00", "R3100-02.00X", "Q3100-02.00X", "Q3100-02.00Y"],
+            "수요품목코드": ["T0001-02.00"] * 4,
+            "R코드": ["R3100-02.00"] * 4, "Q코드": ["Q3100-02.00"] * 4,
+        })
+        bases = ({"P0001": "R3100"}, {"P0001": "Q3100"})
+        result = app.align_bom_process_variants(snapshot, base_maps=bases)
+        self.assertEqual(result.loc[0, "R코드"], "R3100-02.00X")
+        self.assertEqual(result.loc[0, "Q코드"], "Q3100-02.00")
+        for mapping in [{}, {"P0001": "R3200"}]:
+            result = app.align_bom_process_variants(snapshot, base_maps=(mapping, {}))
+            self.assertEqual(result.loc[0, "R코드"], "R3100-02.00")
+        snapshot.loc[0, "R코드"] = "R3100-02.00EXACT"
+        self.assertEqual(app.align_bom_process_variants(snapshot).loc[0, "R코드"], "R3100-02.00EXACT")
+
+    def test_bom_scope_includes_prefixes_beyond_first_eighty(self):
+        codes = [f"P{i:03d}1" for i in range(81)]
+        def fetch(url, endpoint, params, *args):
+            self.assertEqual(endpoint, app.BOM_EXPLOSION_ENDPOINT)
+            code = dict(params)["gd_cd"] + "1"
+            return pd.DataFrame({"root_cd": [code, code], "parent_cd": [code, "Q0002"],
+                                 "child_cd": ["Q0002", "R0003"]}), ""
+        with (
+            mock.patch.object(app, "is_plan_api_configured", return_value=True),
+            mock.patch.object(app, "get_plan_endpoint_updated_at", return_value="2026-12-29"),
+            mock.patch.object(app, "fetch_plan_api_dataframe_cached", side_effect=fetch),
+        ):
+            r, q, *_ = app.load_api_bom_maps_for_code5s(codes)
+        self.assertEqual(set(r), set(codes))
+        self.assertEqual(set(q), set(codes))
+
+    def test_duplicate_numeric_conversion_once_per_column(self):
+        rows = pd.DataFrame({
+            "품목코드": ["P0001", "P0001", "P0002", "P0002"],
+            "부족수량": ["1,001", "99", "(200)", "(5)"],
+            "사출 부족수량": [12, 30, 1, 3],
+            "비고": ["a", "a", "b", "c"],
+        })
+        with mock.patch.object(app, "parse_mixed_numeric", wraps=app.parse_mixed_numeric) as parse:
+            result = app.collapse_duplicate_p_demand_rows(rows)
+        self.assertEqual(parse.call_count, 2)
+        self.assertEqual(result["부족수량"].tolist(), [1001, -5])
+        self.assertEqual(result["사출 부족수량"].tolist(), [30, 3])
+        self.assertEqual(result["비고"].iloc[0], "a")
 
     def test_old_snapshot_is_not_considered_current_when_bom_timestamp_changed(self) -> None:
         with (
