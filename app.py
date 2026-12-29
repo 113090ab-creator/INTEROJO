@@ -54,8 +54,6 @@ def common_excel_file(source, *args, **kwargs):
         source = COMMON.file(source)
     return pd.ExcelFile(source, *args, **kwargs)
 
-st.caption("공통 데이터 연결 · 수주·재고·APS · 원본 기준시각 유지")
-
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_WORKSPACE_ROOT = BASE_DIR / ".uploaded_workspaces"
 LATEST_UPLOAD_SESSION_FILE = UPLOAD_WORKSPACE_ROOT / "latest_session.txt"
@@ -690,17 +688,13 @@ COLUMN_LABEL_ALIASES = {
 
 
 def inject_dashboard_theme() -> None:
-    st.markdown(
+    st.html(
         """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         .stApp {
             background: #FFFFFF;
-            color: #111827;
-            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }
-        [data-testid="stAppViewContainer"] > .main {
-            background: linear-gradient(180deg, #FFFFFF 0%, #F4F6F8 100%);
+            color: #16233C;
+            font-family: "Segoe UI", "Malgun Gothic", sans-serif;
         }
         [data-testid="stHeader"] {
             background: rgba(255, 255, 255, 0.94);
@@ -711,27 +705,39 @@ def inject_dashboard_theme() -> None:
             max-width: 100%;
             padding-left: 2rem;
             padding-right: 2rem;
-            padding-top: 24px;
+            padding-top: 4.25rem;
             padding-bottom: 44px;
         }
         [data-testid="stSidebar"] {
             background: #FFFFFF;
             border-right: 1px solid #E5E7EB;
         }
-        [data-testid="stSidebar"] * {
-            font-family: Inter, sans-serif;
+        [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+            padding: 1rem 1.25rem;
         }
-        [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] span,
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+        [data-testid="stWidgetLabel"] p {
             color: #334155;
+            font-weight: 650;
+        }
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-pills"] {
+            background: #F6F8FB;
+            border-color: #DFE5EF;
+            color: #344460;
+        }
+        button[data-testid="stBaseButton-pillsActive"],
+        button[data-testid="stBaseButton-segmented_controlActive"] {
+            color: white;
+            border-color: #244772;
+            background: #244772;
+        }
+        [data-testid="stSidebar"] button[data-testid*="pills"] p {
+            font-size: 13px;
         }
         .sidebar-brand {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 10px 0 18px;
-            margin-bottom: 10px;
+            padding: 0 0 14px;
             border-bottom: 1px solid #E5E7EB;
         }
         .sidebar-brand-icon {
@@ -755,20 +761,6 @@ def inject_dashboard_theme() -> None:
             background: #E5E7EB;
             margin: 16px 0;
         }
-        [data-testid="stSidebar"] [role="radiogroup"] label {
-            border-radius: 8px;
-            padding: 6px 8px;
-            margin-bottom: 3px;
-        }
-        [data-testid="stSidebarCollapseButton"] span,
-        [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"],
-        [data-testid="stSidebarCollapseButton"] .material-icons,
-        [data-testid="stSidebarCollapseButton"] .material-icons-outlined,
-        [data-testid="stSidebarCollapseButton"] .material-symbols-rounded {
-            font-size: 0 !important;
-            line-height: 0 !important;
-            overflow: hidden !important;
-        }
         h1, h2, h3 {
             color: #111827;
             letter-spacing: 0;
@@ -781,26 +773,95 @@ def inject_dashboard_theme() -> None:
         h2, h3 {
             font-weight: 800;
         }
-        .dashboard-hero {
-            border: 1px solid #E5E7EB;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #FFFFFF 0%, #F4F6F8 100%);
-            box-shadow: 0 14px 40px rgba(15, 23, 42, 0.08);
-            padding: 22px 24px;
-            margin-bottom: 18px;
-            border-left: 5px solid #1A2B5E;
-        }
-        .dashboard-hero-title {
-            color: #1A2B5E;
-            font-size: 30px;
-            font-weight: 850;
-            line-height: 1.25;
-            margin: 0 0 6px;
-        }
-        .dashboard-hero-subtitle {
-            color: #64748B;
+        .shortage-heading {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px 16px;
+            flex-wrap: wrap;
+            color: #53647D;
             font-size: 14px;
+        }
+        .shortage-heading h1, .shortage-heading [role="heading"] {
+            padding: 0;
+            font-weight: 800;
             margin: 0;
+            color: #172D50;
+            font-size: 27px;
+            letter-spacing: -0.04em;
+        }
+        .active-filters {
+            font-size: 14px;
+            color: #244772;
+            background: #F0F5FC;
+            border-radius: 8px;
+            padding: 8px 12px;
+            overflow-wrap: anywhere;
+        }
+        .shortage-metrics, .stock-breakdown {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            font-variant-numeric: tabular-nums;
+        }
+        .shortage-metrics .ops-kpi-card {
+            min-height: 0;
+            padding: 16px 20px;
+            gap: 10px;
+            border-radius: 10px;
+            border-left-width: 4px;
+            box-shadow: none;
+        }
+        .shortage-metrics .kpi-label {
+            color: #445572;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .shortage-metrics .kpi-value {
+            font-size: clamp(22px, 2.15vw, 34px);
+            letter-spacing: -0.03em;
+        }
+        .stock-breakdown {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            margin-top: 12px;
+            padding: 14px 0;
+            gap: 0;
+            background: #F4F7FB;
+            border-radius: 10px;
+        }
+        .stock-breakdown > div {
+            padding: 0 16px;
+            border-left: 1px solid #D9E2EF;
+            font-size: 13px;
+            color: #4D607B;
+            word-break: keep-all;
+        }
+        .stock-breakdown > div:first-child { border: none; }
+        .stock-breakdown strong {
+            display: block;
+            margin-top: 4px;
+            font-size: clamp(16px, 1.3vw, 21px);
+            color: #1B355A;
+        }
+        @media (max-width: 1100px) {
+            .stock-breakdown > div { padding: 0 8px; }
+            .shortage-metrics .ops-kpi-card { padding: 14px 10px; }
+        }
+        @media (max-width: 760px) {
+            .stApp .block-container { padding: 4rem 1rem 2rem; }
+            .shortage-heading h1 { font-size: 23px; }
+            .shortage-heading span { font-size: 13px; }
+            .shortage-metrics, .stock-breakdown { grid-template-columns: 1fr; gap: 6px; }
+            .shortage-metrics .ops-kpi-card, .stock-breakdown > div {
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                padding: 8px 12px;
+            }
+            .stock-breakdown { padding: 8px 0; }
+            .stock-breakdown > div { border: none; padding: 0 14px; }
+            .stock-breakdown strong { margin: 0; }
         }
         .sidebar-section-title {
             color: #1A2B5E;
@@ -810,8 +871,24 @@ def inject_dashboard_theme() -> None:
             border-bottom: 1px solid #E5E7EB;
             margin-bottom: 12px;
         }
-        [data-testid="stCaptionContainer"] {
-            color: #6b7280;
+        [data-testid="stCaptionContainer"] p, .order-sources {
+            color: #52647D;
+        }
+        .order-sources {
+            padding-bottom: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 24px;
+            font-size: 14px;
+        }
+        .st-key-orders_refresh.stButton > button,
+        .st-key-order_clear.stButton > button { box-shadow: none; }
+        .shortage-heading { padding-bottom: 8px; }
+        .stock-breakdown { margin-bottom: 12px; }
+        @media (max-width: 760px) {
+            .shortage-heading [role="heading"] { font-size: 20px; }
+            .order-sources { font-size: 13px; }
+            .st-key-order_view button p { font-size: 13px; }
         }
         [data-testid="stAlert"] {
             border-radius: 8px;
@@ -825,8 +902,8 @@ def inject_dashboard_theme() -> None:
             border-radius: 10px;
             background: #FEF2F2;
             box-shadow: 0 12px 30px rgba(220, 38, 38, 0.12);
-            padding: 16px 18px;
-            margin: 0 0 18px;
+            padding: 12px 16px;
+            margin: 0;
         }
         .api-unavailable-banner.banner-info {
             border-color: #2563EB;
@@ -842,8 +919,8 @@ def inject_dashboard_theme() -> None:
         }
         .api-unavailable-title {
             color: #B91C1C;
-            font-size: 30px;
-            font-weight: 900;
+            font-size: 18px;
+            font-weight: 800;
             line-height: 1.1;
             margin: 0 0 6px;
         }
@@ -855,8 +932,8 @@ def inject_dashboard_theme() -> None:
         }
         .api-unavailable-body {
             color: #991B1B;
-            font-size: 15px;
-            font-weight: 750;
+            font-size: 14px;
+            font-weight: 500;
             line-height: 1.45;
             margin: 0;
             white-space: pre-line;
@@ -874,23 +951,18 @@ def inject_dashboard_theme() -> None:
             box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
             background: #ffffff;
         }
-        [data-testid="stExpander"] {
-            border: 1px solid #E5E7EB;
-            border-radius: 12px;
-            background: #ffffff;
-            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
+        [data-testid="stExpander"] details {
+            border-color: #DCE3EF;
+            border-radius: 9px;
         }
-        [data-testid="stExpanderToggleIcon"],
-        [data-testid="stExpander"] summary [data-testid="stIconMaterial"],
-        [data-testid="stExpander"] summary .material-icons,
-        [data-testid="stExpander"] summary .material-icons-outlined,
-        [data-testid="stExpander"] summary .material-symbols-rounded {
-            font-size: 0 !important;
-            width: 0 !important;
-            min-width: 0 !important;
-            margin: 0 !important;
-            overflow: hidden !important;
+        .st-key-reset_shortage_filters.stButton > button {
+            background: white;
+            border-color: #CBD5E1;
+            box-shadow: none;
+            color: #244772;
         }
+        .st-key-reset_shortage_filters.stButton > button p { color: #244772 !important; }
+        .st-key-reset_shortage_filters.stButton > button:hover { background: #EFF5FE; }
         [data-testid="stTextInput"] input {
             border-radius: 8px;
             border-color: #D1D5DB;
@@ -1028,8 +1100,7 @@ def inject_dashboard_theme() -> None:
             margin-bottom: 10px;
         }
         </style>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
@@ -4006,7 +4077,6 @@ def sync_plan_api_data_mode() -> bool:
 
 
 def select_data_source(base_dir: Path, selected_top_view: str = "") -> tuple[Path, str, str]:
-    st.subheader("데이터 소스")
     api_key_source = get_plan_api_key_source_label()
     if api_key_source:
         st.caption(f"API 키 적용: {api_key_source}")
@@ -5293,6 +5363,11 @@ def load_cloud_shortage_snapshot(site_filter: str = "전체") -> tuple[pd.DataFr
         published_info_name = get_published_snapshot_set_file_name(info_name)
         published_process_name = get_published_snapshot_set_file_name(process_name)
     snapshot_df = load_cloud_snapshot_csv(published_snapshot_name)
+    # A missing per-site file falls back to the combined snapshot. Keep the
+    # displayed scope consistent with the single selector in the sidebar.
+    site = normalize_shortage_snapshot_site_filter(site_filter)
+    if not specific_snapshot_exists and site != "전체" and "사이트코드" in snapshot_df:
+        snapshot_df = snapshot_df[snapshot_df["사이트코드"].map(normalize_site_group) == site].copy()
     return (
         enrich_loaded_shortage_snapshot_for_display(snapshot_df),
         load_cloud_snapshot_csv(published_info_name),
@@ -8982,6 +9057,11 @@ def dataframes_to_excel_bytes(sheets: list[tuple[str, pd.DataFrame]]) -> bytes:
     return output.getvalue()
 
 
+@st.cache_data(show_spinner=False, max_entries=16)
+def order_excel_bytes(frame: pd.DataFrame, sheet_name: str) -> bytes:
+    return dataframes_to_excel_bytes([(sheet_name, frame)])
+
+
 def render_lazy_excel_download_button(
     label: str,
     df: pd.DataFrame,
@@ -8990,10 +9070,9 @@ def render_lazy_excel_download_button(
     key: str,
 ) -> None:
     prepare_key = f"{key}_prepare"
-    if st.button("엑셀 파일 생성", key=f"{key}_prepare_button", width="content"):
-        st.session_state[prepare_key] = True
     if not st.session_state.get(prepare_key, False):
-        st.caption("다운로드가 필요할 때만 엑셀 파일을 생성합니다.")
+        st.button("엑셀 파일 생성", icon=":material/download:", key=f"{key}_prepare_button",
+                  on_click=st.session_state.__setitem__, args=(prepare_key, True))
         return
     st.download_button(
         label,
@@ -12852,6 +12931,39 @@ def filter_data(
     return base_filtered.copy()
 
 
+SHORTAGE_PILL_KEYS = ("flt_demand_type_pills", "flt_customer_group_pills", "flt_summary_pills")
+SHORTAGE_CHECKS = {
+    "flt_only_stock": "공정재고만",
+    "flt_only_rework_available": "기존 재작업 재고만",
+    "flt_exclude_safe_initial": "안전 이니셜 제외",
+    "flt_only_same_rq_group": "동일 RQ그룹만",
+}
+
+
+def reset_shortage_filters() -> None:
+    # Keep the current site, process view and data connection.
+    for key in SHORTAGE_PILL_KEYS:
+        st.session_state[key] = ["전체"]
+        st.session_state[_multi_pill_previous_key(key)] = ["전체"]
+    for key in SHORTAGE_CHECKS:
+        st.session_state[key] = False
+    st.session_state["flt_unified_query"] = ""
+    st.session_state["shortage_direct_query_v2"] = ""
+    st.session_state["shortage_brand_multiselect_v1"] = []
+    st.session_state["production_targets_only"] = False
+
+
+def active_shortage_filters() -> list[str]:
+    labels = []
+    for key in SHORTAGE_PILL_KEYS:
+        labels.extend(item for item in st.session_state.get(key, []) if item != "전체")
+    labels.extend(label for key, label in SHORTAGE_CHECKS.items() if st.session_state.get(key))
+    query = st.session_state.get("flt_unified_query", "").strip()
+    if query:
+        labels.append(f"추가 검색 ‘{query}’")
+    return labels
+
+
 def apply_filters(
     df: pd.DataFrame,
     updated_at: str,
@@ -12859,28 +12971,16 @@ def apply_filters(
     source_label: str = "",
     locked_site_filter: str | None = None,
     show_reference_dates: bool = True,
+    filter_slot=None,
 ) -> pd.DataFrame:
-    with st.sidebar:
-        st.markdown('<div class="sidebar-section-title">필터</div>', unsafe_allow_html=True)
-        st.caption(f"업데이트: {updated_at}")
-        st.caption(f"앱 버전: {APP_CACHE_VERSION}")
-        default_scope_caption = st.empty()
-
-        with PerfTimer("shortage_filter_option_maps_all_sites", rows=len(df)):
-            site_sum_map, *_ = build_filter_option_maps(df, "전체")
-        site_options = ["전체"] + list(site_sum_map.keys())
-        site_count_map = {"전체": float(sum(site_sum_map.values())), **site_sum_map}
-        locked_site_text = clean_text_value(locked_site_filter)
-        if locked_site_text:
-            locked_site_label = "전체" if locked_site_text == "전체" else normalize_site_group(locked_site_text)
-            selected_site_option = "전체"
-            default_scope_caption.caption(f"API 조회 범위: {locked_site_label} 수요")
-        else:
+    with filter_slot if filter_slot is not None else st.sidebar:
+        selected_site_option = "전체"
+        if not clean_text_value(locked_site_filter):
+            with PerfTimer("shortage_filter_option_maps_all_sites", rows=len(df)):
+                site_sum_map, *_ = build_filter_option_maps(df, "전체")
+            site_options = ["전체"] + list(site_sum_map.keys())
+            site_count_map = {"전체": float(sum(site_sum_map.values())), **site_sum_map}
             default_site_option = pick_site_filter_default(site_options, "C관")
-            default_site_label = (
-                "전체" if clean_text_value(default_site_option) == "전체" else normalize_site_group(default_site_option)
-            )
-            default_scope_caption.caption(f"기본 적용: {default_site_label} 수요")
             site_pills_key = "flt_site_pills"
             site_default_marker_key = "flt_site_pills_c_site_default_applied_v1"
             current_site_selection = st.session_state.get(site_pills_key)
@@ -12917,8 +13017,8 @@ def apply_filters(
         customer_group_count_map = {"전체": scoped_total, **customer_group_sum_map}
         summary_count_map = {"전체": scoped_total, **summary_sum_map}
 
-        st.divider()
-        demand_type_pills_key = "flt_demand_type_pills"
+        st.caption("괄호 안은 선택한 관의 P코드 부족수량입니다.")
+        demand_type_pills_key, customer_group_pills_key, summary_pills_key = SHORTAGE_PILL_KEYS
         prepare_multi_pill_state(demand_type_pills_key, demand_type_options)
         selected_demand_type_options = finalize_multi_pill_selection(
             demand_type_pills_key,
@@ -12932,7 +13032,6 @@ def apply_filters(
                 args=(demand_type_pills_key,),
             ),
         )
-        customer_group_pills_key = "flt_customer_group_pills"
         prepare_multi_pill_state(customer_group_pills_key, customer_group_options)
         selected_customer_group_options = finalize_multi_pill_selection(
             customer_group_pills_key,
@@ -12946,7 +13045,6 @@ def apply_filters(
                 args=(customer_group_pills_key,),
             ),
         )
-        summary_pills_key = "flt_summary_pills"
         prepare_multi_pill_state(summary_pills_key, summary_options)
         selected_summary_options = finalize_multi_pill_selection(
             summary_pills_key,
@@ -12961,34 +13059,30 @@ def apply_filters(
             ),
         )
 
-        st.divider()
-        unified_query = st.text_input(
-            "통합 검색",
-            value="",
-            key="flt_unified_query",
-            placeholder="사이트/수주/거래처/국가/품목/RQ 코드",
-            help="콤마(,)로 여러 키워드를 입력하면 OR 조건으로 검색합니다.",
-        ).strip()
-
-        only_with_stock = st.checkbox("공정재고만", value=False, key="flt_only_stock")
-        only_rework_available = st.checkbox("재작업만", value=False, key="flt_only_rework_available")
-        exclude_safe_initial = st.checkbox("안전 이니셜 제외", value=False, key="flt_exclude_safe_initial")
-        only_same_rq_group = st.checkbox("동일 RQ그룹만(R5/Q5, P5종류2+)", value=False, key="flt_only_same_rq_group")
-        st.markdown('<div class="sidebar-divider"></div>', unsafe_allow_html=True)
+        with st.expander("세부 조건"):
+            unified_query = st.text_input(
+                "추가 검색",
+                key="flt_unified_query",
+                placeholder="거래처, 국가, 품목코드 등",
+                help="여기에서 먼저 범위를 좁힌 뒤 본문 검색을 적용합니다. 여러 검색어는 쉼표로 구분하세요.",
+            ).strip()
+            for key, label in SHORTAGE_CHECKS.items():
+                st.checkbox(label, key=key, help="R5와 Q5가 같고 P5가 2종 이상인 품목" if key == "flt_only_same_rq_group" else None)
         if data_base_dir is not None and show_reference_dates:
-            render_sidebar_reference_dates(data_base_dir, source_label)
+            with st.expander("원본 기준일"):
+                render_sidebar_reference_dates(data_base_dir, source_label)
 
     return filter_data(
         df,
         selected_site_option or "전체",
         unified_query,
-        exclude_safe_initial,
+        st.session_state["flt_exclude_safe_initial"],
         selected_demand_type_options,
         selected_summary_options,
         selected_customer_group_options,
-        only_same_rq_group,
-        only_with_stock,
-        only_rework_available,
+        st.session_state["flt_only_same_rq_group"],
+        st.session_state["flt_only_stock"],
+        st.session_state["flt_only_rework_available"],
     )
 
 
@@ -13342,7 +13436,7 @@ def render_rework_match_debug(file_info_df: pd.DataFrame | None) -> None:
     basis_columns = str(row.get("재작업 기준 컬럼", "") or "").strip()
     sheet_columns = str(row.get("재작업 시트 컬럼", "") or "").strip()
 
-    with st.expander("재작업 매칭 디버그", expanded=False):
+    with st.expander("재작업 연결 상세", expanded=False):
         d1, d2, d3, d4 = st.columns(4)
         d1.metric("재작업 소스 키 수", f"{source_count:,}")
         d2.metric("생산현황 매칭 이니셜+품목코드 수", f"{matched_count:,}")
@@ -14482,6 +14576,58 @@ def render_inventory_risk_dashboard(risk_df: pd.DataFrame, updated_at: str) -> N
     )
 
 
+def attach_external_injection(frame: pd.DataFrame, operations: pd.DataFrame) -> pd.DataFrame:
+    """Join C-site final inspection to external injection in the same Backward snapshot."""
+    demand = ["demand_id", "demand_item_id", "initial", "due_date"]
+    keys = ["수요품목코드", "이니셜", "납기일", "품목코드"]
+    if not set(keys).issubset(frame) or not set(
+        [*demand, "item_id", "oper_cd", "res_site_id", "backward_qty"]
+    ).issubset(operations):
+        return frame
+    sites = operations["res_site_id"].map(normalize_site_group)
+    op = pd.to_numeric(operations["oper_cd"], errors="coerce")
+    valid = operations["demand_id"].fillna("").astype(str).str.strip().ne("")
+    final = operations.loc[valid & sites.eq("C관") & op.eq(80), [*demand, "item_id"]].drop_duplicates()
+    final = final[~final.duplicated(demand, keep=False)]
+    external = operations.loc[valid & sites.isin(["A관", "S관"]) & op.eq(10), [*demand, "backward_qty"]]
+    linked = external.merge(final, on=demand, how="inner", validate="many_to_one")
+    linked = linked.rename(columns=dict(zip([*demand[1:], "item_id"], keys)))
+    linked["타관 사출"] = parse_mixed_numeric(linked["backward_qty"])
+    totals = linked.groupby(keys, dropna=False)["타관 사출"].sum()
+    result = frame.copy()
+    index = pd.MultiIndex.from_frame(result[keys])
+    # Split display rows must not multiply the matched injection quantity.
+    result["타관 사출"] = totals.reindex(index, fill_value=0).to_numpy()
+    result.loc[index.duplicated(), "타관 사출"] = 0
+    result["사출 부족수량"] = parse_mixed_numeric(result["사출 부족수량"]) + result["타관 사출"]
+    return result
+
+
+def render_shortage_metrics(totals: dict[str, float]) -> None:
+    primary = [
+        ("부족수량 합계", "부족수량", "risk"),
+        ("사출 부족수량 합계", "사출 부족수량", "risk"),
+        ("공정재고 합계", "공정재고 합계", "stock"),
+    ]
+    stock = [
+        ("사출", "사출창고"), ("분리", "분리창고"), ("검사접착", "검사접착창고"),
+        ("검사접착 재작업", "검사접착재작업창고"), ("누수규격", "누수규격검사 창고"),
+    ]
+    cards = "".join(
+        f'<div class="ops-kpi-card {variant}"><div class="kpi-label">{label}</div>'
+        f'<div class="kpi-value">{totals[key]:,.0f}</div></div>'
+        for label, key, variant in primary
+    )
+    breakdown = "".join(
+        f'<div><span>{label} 재고</span><strong>{totals[key]:,.0f}</strong></div>'
+        for label, key in stock
+    )
+    st.markdown(
+        f'<div class="shortage-metrics">{cards}</div><div class="stock-breakdown">{breakdown}</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def render_shortage_dashboard(
     df: pd.DataFrame,
     updated_at: str,
@@ -14491,6 +14637,7 @@ def render_shortage_dashboard(
     locked_site_filter: str | None = None,
     api_alert_message: str = "",
     api_alert_title: str = "조회불가",
+    filter_slot=None,
 ) -> None:
     with PerfTimer("shortage_add_rq_group", rows=len(df)):
         enriched_df = add_rq_group_columns(df)
@@ -14502,14 +14649,24 @@ def render_shortage_dashboard(
             source_label,
             locked_site_filter,
             show_reference_dates=not is_cloud_snapshot_source_label(source_label),
+            filter_slot=filter_slot,
         )
     download_stamp = datetime.now(DISPLAY_TZ).strftime("%Y%m%d_%H%M%S")
     banner_message = api_alert_message or infer_api_unavailable_banner_message(file_info_df, source_label)
     banner_title = api_alert_title
     if not api_alert_message and api_alert_title == "조회불가":
         banner_title = infer_api_unavailable_banner_title(file_info_df, source_label, banner_message)
+    site = clean_text_value(locked_site_filter) or st.session_state.get("flt_site_pills") or "전체"
+    site_label = "전체 관" if site == "전체" else normalize_site_group(site)
+    st.markdown(
+        f'<div class="shortage-heading"><h1>생산 부족 현황</h1>'
+        f'<span>{html.escape(site_label)} &nbsp;·&nbsp; 데이터 기준 {html.escape(format_reference_timestamp(updated_at))}</span></div>',
+        unsafe_allow_html=True,
+    )
     render_api_unavailable_banner(banner_message, banner_title)
-    render_snapshot_status_caption(updated_at, source_label)
+    if df.empty and banner_message:
+        render_snapshot_status_caption(updated_at, source_label)
+        return
 
     detail_columns = [
         "거래처",
@@ -14558,25 +14715,26 @@ def render_shortage_dashboard(
         "비고",
     ]
 
-    shortage_views = ["생산 현황", "사출 현황", "공용 품목 현황"]
-    selected_shortage_view = st.segmented_control(
-        "공정별 현황",
-        options=shortage_views,
-        default=shortage_views[0],
-        key="shortage_view_selector_v4",
-        width="stretch",
-    )
-    search_col, result_col = st.columns([3.2, 1.0])
-    with search_col:
+    with st.container(horizontal=True, vertical_alignment="bottom", key="shortage_search"):
         direct_query = st.text_input(
-            "직접 검색",
-            value="",
+            "결과 검색",
             key="shortage_direct_query_v2",
-            placeholder="합계와 표에 적용할 검색어",
-            help="현재 필터 범위 안에서 합계와 표에 함께 적용됩니다. 콤마(,)로 여러 키워드를 입력하면 OR 조건으로 검색합니다.",
+            placeholder="품목코드, 제품명, 거래처, 수주번호 검색",
+            icon=":material/search:",
+            help="검색 결과에 맞춰 합계와 표가 바뀝니다. 쉼표로 구분하면 하나라도 일치하는 항목을 찾습니다.",
         ).strip()
-    with result_col:
-        result_caption = st.empty()
+        brand_slot = st.container()
+        st.button(
+            "조건 초기화", icon=":material/restart_alt:", key="reset_shortage_filters",
+            help="선택한 관은 유지하고 검색어, 브랜드, 필터를 지웁니다.",
+            on_click=reset_shortage_filters,
+        )
+    active_filters = active_shortage_filters()
+    if active_filters:
+        st.markdown(
+            '<div class="active-filters">적용 중 &nbsp; ' + html.escape(" · ".join(active_filters)) + '</div>',
+            unsafe_allow_html=True,
+        )
     if direct_query:
         shortage_direct_search_columns = [
             col
@@ -14633,50 +14791,12 @@ def render_shortage_dashboard(
         filtered = filter_display_table_with_query(filtered, direct_query, shortage_direct_search_columns).copy()
     link_mapping_scope = enriched_df
 
-    locked_site_text = clean_text_value(locked_site_filter)
-    if locked_site_text:
-        selected_site_text = "전체" if locked_site_text == "전체" else normalize_site_group(locked_site_text)
-        st.caption(
-            f"현재 APS API 조회 범위: {selected_site_text} 수요. "
-            "다른 관 수요는 좌측 상단 사이트코드에서 해당 관 또는 전체를 선택해야 표시됩니다."
-        )
-
-    with PerfTimer("shortage_rework_debug"):
-        render_rework_match_debug(file_info_df)
-    if "재작업" in filtered.columns and "품목코드" in filtered.columns:
-        rework_text = filtered["재작업"].astype(str).str.strip()
-        rework_scope = filtered[rework_text.ne("") & ~rework_text.str.lower().isin(INVALID_CATEGORY_VALUES)]
-        st.caption(
-            f"현재 필터 범위 재작업: {len(rework_scope):,}행 / "
-            f"{rework_scope['품목코드'].astype(str).str.strip().str.upper().nunique():,}개 품목코드"
-        )
-
-    if selected_shortage_view == "생산 현황":
-        full_demand_summary_slot = st.empty()
-
-        c1, c2, c3 = st.columns(3, gap="medium")
-        with c1:
-            shortage_kpi_slot = st.empty()
-        with c2:
-            injection_kpi_slot = st.empty()
-        with c3:
-            process_stock_kpi_slot = st.empty()
-
-        c1, c2, c3, c4, c5 = st.columns(5, gap="medium")
-        with c1:
-            injection_stock_kpi_slot = st.empty()
-        with c2:
-            separation_stock_kpi_slot = st.empty()
-        with c3:
-            adhesion_stock_kpi_slot = st.empty()
-        with c4:
-            adhesion_rework_stock_kpi_slot = st.empty()
-        with c5:
-            leakage_stock_kpi_slot = st.empty()
-
+    with st.container(key="production_results"):
+        metrics_slot = st.container()
+        full_demand_summary_slot, initial_summary_slot = st.columns(2)
         with PerfTimer("shortage_initial_injection_summary", rows=len(filtered)):
             initial_inj_summary = build_initial_injection_summary(filtered)
-        with st.expander("이니셜별 사출부족수량 요약", expanded=False):
+        with initial_summary_slot.expander("이니셜별 사출 부족수량", expanded=False):
             st.caption("사출 부족수량 = 이니셜별(품목코드 단위) 사출 생산 필요수량 합계")
             if initial_inj_summary.empty:
                 st.info("이니셜별 사출부족수량 요약을 계산할 데이터가 없습니다.")
@@ -14941,6 +15061,30 @@ def render_shortage_dashboard(
 
         with PerfTimer("shortage_main_collapse_duplicates", rows=len(p_view), cols=len(p_view.columns)):
             p_view = collapse_duplicate_p_demand_rows(p_view)
+        if site_label == "C관" and is_cloud_snapshot_source_label(source_label) and not p_view.empty:
+            plan_name = get_published_snapshot_set_file_name(plan_snapshot_file_name())
+            if plan_name.startswith("sets/"):
+                try:
+                    p_view = attach_external_injection(p_view, load_cloud_snapshot_csv(plan_name))
+                except (OSError, ValueError, KeyError):
+                    st.warning("전체 APS 자료를 확인할 수 없어 C관 자체 사출만 표시합니다.")
+        if not p_view.empty:
+            from rework_targets import TARGET, load_targets, norm
+            try:
+                if STREAMLIT_CLOUD_RUNTIME:
+                    from published_orders import PUBLIC_FILE, load_public_report
+                    entries = load_public_report()["checks"] if PUBLIC_FILE.is_file() else []
+                else:
+                    entries = load_targets()
+                targets = {(row["이니셜"], row["품목코드"]) for row in entries}
+            except (OSError, ValueError, KeyError):
+                targets = set()
+                st.warning("재작업 목록을 읽지 못했습니다. 오더 진도율 화면에서 목록을 다시 등록해 주세요.")
+            if targets:
+                p_view["작업구분"] = [
+                    TARGET if (norm(initial), norm(code)) in targets else ""
+                    for initial, code in zip(p_view["이니셜"], p_view["품목코드"])
+                ]
         p_view["표시부족수량"] = (
             parse_mixed_numeric(p_view["부족수량"])
             + parse_mixed_numeric(p_view["사출 부족수량"])
@@ -14975,10 +15119,10 @@ def render_shortage_dashboard(
         brand_count_map = p_view.assign(_brand_qty=brand_qty_source).groupby(BRAND_COL)["_brand_qty"].sum().to_dict()
         brand_count_map["전체"] = float(brand_qty_source.sum())
         selected_brand_options = tuple(
-            st.multiselect(
+            brand_slot.multiselect(
                 "브랜드명",
+                placeholder="전체 브랜드",
                 options=brand_options[1:],
-                default=[],
                 key="shortage_brand_multiselect_v1",
                 format_func=lambda option: format_pill_label(option, brand_count_map),
                 help="선택하지 않으면 전체 브랜드를 표시합니다. 여러 브랜드를 동시에 선택할 수 있습니다.",
@@ -14987,7 +15131,12 @@ def render_shortage_dashboard(
         with PerfTimer("shortage_main_brand_filter", rows=len(p_view)):
             p_view = filter_by_brand_name(p_view, selected_brand_options)
 
+        if "작업구분" in p_view and metrics_slot.checkbox("재작업대상만", key="production_targets_only"):
+            p_view = p_view[p_view["작업구분"].eq("재작업대상")]
+
         p_detail_columns = detail_columns.copy()
+        extra_columns = [c for c in ("작업구분", "타관 사출") if c in p_view]
+        p_detail_columns.extend(extra_columns)
         if "사출 부족수량" not in p_detail_columns:
             insert_idx = p_detail_columns.index("부족수량") + 1 if "부족수량" in p_detail_columns else len(p_detail_columns)
             p_detail_columns.insert(insert_idx, "사출 부족수량")
@@ -15002,10 +15151,10 @@ def render_shortage_dashboard(
         with PerfTimer("shortage_main_table_sort_select", rows=len(p_view), cols=len(p_detail_columns)):
             p_table = p_view.sort_values(sort_columns, ascending=sort_ascending)[p_detail_columns]
             p_table_ui = p_table.drop(columns=["상태"], errors="ignore")
-        with full_demand_summary_slot.container():
+        with full_demand_summary_slot:
             with PerfTimer("shortage_full_demand_summary", rows=len(p_view), cols=len(p_view.columns)):
                 full_demand_summary = build_summary_group_totals_with_safe_split(p_view)
-            with st.expander("분류별요약 기준 부족수량 요약", expanded=False):
+            with st.expander("제품군별 부족수량", expanded=False):
                 st.caption(
                     "표시 표 기준 = P코드 중심으로 R/Q 공정수량 연결 후 집계, "
                     "오더 기준 = 이니셜에 안전 미포함, 안전재고 기준 = 이니셜에 안전 포함"
@@ -15058,44 +15207,62 @@ def render_shortage_dashboard(
                     else 0
                 ),
             }
-        with shortage_kpi_slot.container():
-            render_dashboard_kpi("부족수량 합계", f"{kpi_totals['부족수량']:,.0f}", "risk")
-        with injection_kpi_slot.container():
-            render_dashboard_kpi("사출부족수량 합계", f"{kpi_totals['사출 부족수량']:,.0f}", "risk")
-        with process_stock_kpi_slot.container():
-            render_dashboard_kpi("공정재고 합계", f"{kpi_totals['공정재고 합계']:,.0f}", "stock")
-        with injection_stock_kpi_slot.container():
-            render_dashboard_kpi("사출 재고", f"{kpi_totals['사출창고']:,.0f}", "stock")
-        with separation_stock_kpi_slot.container():
-            render_dashboard_kpi("분리 재고", f"{kpi_totals['분리창고']:,.0f}", "stock")
-        with adhesion_stock_kpi_slot.container():
-            render_dashboard_kpi("검사접착 재고", f"{kpi_totals['검사접착창고']:,.0f}", "stock")
-        with adhesion_rework_stock_kpi_slot.container():
-            render_dashboard_kpi("검사접착재작업 재고", f"{kpi_totals['검사접착재작업창고']:,.0f}", "stock")
-        with leakage_stock_kpi_slot.container():
-            render_dashboard_kpi("누수규격 재고", f"{kpi_totals['누수규격검사 창고']:,.0f}", "stock")
-        p_table_total_count = len(p_table_ui)
-        result_caption.caption(f"표시 {len(p_table_ui):,}건 / 전체 {p_table_total_count:,}건")
+        with metrics_slot:
+            render_shortage_metrics(kpi_totals)
+            if "타관 사출" in p_table_ui:
+                st.caption(f"사출 부족수량에 타관 사출 {p_table_ui['타관 사출'].sum():,.0f}개가 포함됩니다. 이니셜별 요약은 C관 자체 사출 기준입니다.")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            with st.container():
+                st.markdown(f"**생산 상세** &nbsp; {len(p_table_ui):,}건")
+                if p_table_ui.empty:
+                    st.caption("조회 결과가 없습니다. 검색어를 바꾸거나 조건을 초기화하세요.")
+            compact = st.toggle("핵심 열만 보기", value=True, key="shortage_compact_table",
+                                help="끄면 R코드, Q코드와 창고별 재고 등 전체 열이 표시됩니다. 엑셀에는 항상 전체 내역이 포함됩니다.")
+            excel_slot = st.container(width="content")
         with PerfTimer("shortage_main_table_display_columns", rows=len(p_table_ui), cols=len(p_table_ui.columns)):
             p_table_screen_source, missing_display_columns = select_shortage_main_table_display_columns(p_table_ui)
         if missing_display_columns:
             st.caption("화면 테이블 누락 컬럼: " + ", ".join(missing_display_columns))
-        p_table_display_source = p_table_screen_source
+        p_table_display_source = p_table_screen_source.copy()
+        for col in extra_columns:
+            after = "품목코드" if col == "작업구분" else "사출 부족수량"
+            p_table_display_source.insert(p_table_display_source.columns.get_loc(after) + 1, col, p_table_ui[col])
         p_display_columns = p_table_display_source.columns.tolist()
+        if compact:
+            core = ["품목코드", "작업구분", "거래처", "제품명", "파워", "납기일", "부족수량", "사출 부족수량", "타관 사출", "공정재고 합계"]
+            p_display_columns = [col for col in core if col in p_display_columns]
+            p_table_display_source = p_table_display_source[p_display_columns]
         with PerfTimer(
             "shortage_main_table_format_display",
             rows=len(p_table_display_source),
             cols=len(p_display_columns),
         ):
             p_table_display = format_numeric_columns_for_display(p_table_display_source)
+        if compact:
+            for column in ("부족수량", "사출 부족수량", "공정재고 합계"):
+                if column in p_display_columns:
+                    p_table_display[column] = parse_mixed_numeric(p_table_display_source[column]).round()
         with PerfTimer("shortage_main_table_column_config", cols=len(p_display_columns)):
             p_detail_column_config = build_auto_column_config(
                 p_table_display, p_display_columns, source_df=p_table_display_source
             )
-        with PerfTimer("shortage_main_table_excel_button", rows=len(p_table_ui), cols=len(p_table_ui.columns)):
+        if "품목코드" in p_detail_column_config:
+            p_detail_column_config["품목코드"] = st.column_config.Column(width=150, pinned=True)
+        if compact:
+            for column, width in {"거래처": 114, "제품명": 166, "파워": 74, "납기일": 106,
+                                  "부족수량": 94, "사출 부족수량": 118, "공정재고 합계": 118}.items():
+                if column in p_detail_column_config:
+                    if column in ("부족수량", "사출 부족수량", "공정재고 합계"):
+                        p_detail_column_config[column] = st.column_config.NumberColumn(width=width, format="localized")
+                    else:
+                        p_detail_column_config[column] = st.column_config.Column(width=width)
+        with excel_slot, PerfTimer("shortage_main_table_excel_button", rows=len(p_table_ui), cols=len(p_table_ui.columns)):
+            download_frame = build_shortage_excel_download_frame(p_table_ui)
+            for col in extra_columns:
+                download_frame[col] = p_table_ui[col].to_numpy()
             render_lazy_excel_download_button(
                 "엑셀 다운로드",
-                build_shortage_excel_download_frame(p_table_ui),
+                download_frame,
                 "생산현황",
                 f"shortage_production_{download_stamp}.xlsx",
                 "download_shortage_tab_p",
@@ -15114,182 +15281,16 @@ def render_shortage_dashboard(
                 key="shortage_p_table_v2",
             )
 
-    elif selected_shortage_view == "사출 현황":
-        r_summary = build_rcode_summary(filtered)
-        r_summary_ui = r_summary.drop(columns=["상태"], errors="ignore")
-        r_summary_total_count = len(r_summary_ui)
-        r_summary = r_summary_ui
-        result_caption.caption(f"표시 {len(r_summary_ui):,}건 / 전체 {r_summary_total_count:,}건")
-        r1, r2, r3, r4 = st.columns(4)
-        r1.metric("R코드 수", f"{len(r_summary):,}")
-        r2.metric(
-            "R기준 사출 생산 필요수량 합계",
-            f"{r_summary['사출 생산 필요수량 합계'].sum():,.0f}" if not r_summary.empty else "0",
+    if "재작업" in filtered.columns and "품목코드" in filtered.columns:
+        rework_text = filtered["재작업"].astype(str).str.strip()
+        rework_scope = filtered[rework_text.ne("") & ~rework_text.str.lower().isin(INVALID_CATEGORY_VALUES)]
+        st.caption(
+            f"브랜드 선택 전 재작업 {len(rework_scope):,}행 · "
+            f"품목코드 {rework_scope['품목코드'].astype(str).str.strip().str.upper().nunique():,}개"
         )
-        r3.metric("R기준 사출 재고", f"{r_summary['사출창고 합계'].sum():,.0f}" if not r_summary.empty else "0")
-        r4.metric("R기준 분리 재고", f"{r_summary['분리창고 합계'].sum():,.0f}" if not r_summary.empty else "0")
-        r_summary_display_source, _ = limit_dataframe_for_display(r_summary_ui)
-        caption_limited_rows(len(r_summary_ui), len(r_summary_display_source))
-        r_summary_display = format_numeric_columns_for_display(r_summary_display_source)
-        r_summary_column_config = build_auto_column_config(
-            r_summary_display, r_summary_display.columns.tolist(), source_df=r_summary_display_source
-        )
-        render_lazy_excel_download_button(
-            "엑셀 다운로드",
-            build_shortage_excel_download_frame(r_summary),
-            "사출생산현황",
-            f"shortage_injection_summary_{download_stamp}.xlsx",
-            "download_shortage_tab_r",
-        )
-
-        st.dataframe(
-            style_operational_table(r_summary_display, r_summary_display_source),
-            width="stretch",
-            height=700,
-            column_config=r_summary_column_config,
-            hide_index=True,
-            key="shortage_r_table_v2",
-        )
-
-    else:
-        st.caption("사출 부족수량 = 수요정보 사출 생산 필요수량 합계")
-        st.caption("표시 기준: 품목코드는 P코드만, 납기일/부족수량은 누수규격검사 기준")
-        rq_filtered = filtered.copy()
-        if "품목코드" in rq_filtered.columns:
-            rq_filtered = rq_filtered[rq_filtered["품목코드"].astype(str).str.upper().str.startswith("P")]
-        if "부족수량" in rq_filtered.columns:
-            rq_filtered["부족수량"] = parse_mixed_numeric(rq_filtered["부족수량"])
-        else:
-            rq_filtered["부족수량"] = 0
-        if "사출생산필요수량" in rq_filtered.columns:
-            rq_filtered["사출생산필요수량"] = parse_mixed_numeric(rq_filtered["사출생산필요수량"])
-        else:
-            rq_filtered["사출생산필요수량"] = 0
-        rq_filtered = rq_filtered[(rq_filtered["부족수량"] > 0) | (rq_filtered["사출생산필요수량"] > 0)]
-
-        multi_p_r_codes: set[str] = set()
-        if {"R코드5", "P코드5", "부족수량"}.issubset(rq_filtered.columns):
-            rq_mapping_scope = rq_filtered.copy()
-            rq_mapping_scope["R코드5"] = rq_mapping_scope["R코드5"].astype(str).str.strip()
-            rq_mapping_scope["P코드5"] = rq_mapping_scope["P코드5"].astype(str).str.strip()
-            rq_mapping_scope = rq_mapping_scope[
-                rq_mapping_scope["R코드5"].str.startswith("R") & rq_mapping_scope["P코드5"].str.startswith("P")
-            ]
-
-            r_to_p_count = rq_mapping_scope.groupby("R코드5")["P코드5"].nunique()
-            multi_p_r_codes = set(r_to_p_count[r_to_p_count >= 2].index.tolist())
-            if multi_p_r_codes:
-                rq_filtered = rq_filtered[rq_filtered["R코드5"].isin(multi_p_r_codes)]
-            else:
-                rq_filtered = rq_filtered.iloc[0:0]
-
-        if "R코드 제품명" in rq_filtered.columns:
-            rq_product_scope = rq_filtered.copy()
-            rq_product_scope["부족수량"] = parse_mixed_numeric(rq_product_scope["부족수량"])
-            rq_product_scope["사출생산필요수량"] = parse_mixed_numeric(rq_product_scope["사출생산필요수량"])
-            rq_product_scope = rq_product_scope[
-                (rq_product_scope["부족수량"] > 0) | (rq_product_scope["사출생산필요수량"] > 0)
-            ]
-            rq_product_scope["표시부족수량"] = rq_product_scope["부족수량"] + rq_product_scope["사출생산필요수량"]
-            rq_product_sum_map = (
-                rq_product_scope.groupby("R코드 제품명", as_index=True)["표시부족수량"].sum().sort_values(ascending=False).to_dict()
-                if not rq_product_scope.empty
-                else {}
-            )
-            rq_product_options = ["전체"] + [
-                p for p in list(rq_product_sum_map.keys()) if str(p).strip() not in {"", "-", "nan", "None"}
-            ]
-            rq_product_count_map = {
-                "전체": float(rq_product_scope["표시부족수량"].sum()) if not rq_product_scope.empty else 0.0,
-                **rq_product_sum_map,
-            }
-            rq_selected_product = st.pills(
-                "사출 제품명 (R코드5 1개당 P코드5 2+)",
-                options=rq_product_options,
-                default="전체",
-                key="rq_tab_r_product_pills",
-                format_func=lambda x: format_pill_label(x, rq_product_count_map),
-            )
-            if rq_selected_product != "전체":
-                rq_filtered = rq_filtered[rq_filtered["R코드 제품명"] == rq_selected_product]
-
-        rq_summary_tab = build_rq_group_summary(rq_filtered)
-        rq_shortage_total = (
-            parse_mixed_numeric(rq_filtered["부족수량"]).sum()
-            if "부족수량" in rq_filtered.columns
-            else 0
-        )
-        rq_inj_shortage_total = (
-            parse_mixed_numeric(rq_summary_tab["사출 부족수량"]).sum()
-            if not rq_summary_tab.empty and "사출 부족수량" in rq_summary_tab.columns
-            else 0
-        )
-        r1, r2 = st.columns(2)
-        r1.metric("사출 부족수량 합계", f"{rq_inj_shortage_total:,.0f}")
-        r2.metric("부족수량 합계", f"{rq_shortage_total:,.0f}")
-
-        if rq_summary_tab.empty:
-            result_caption.caption("표시 0건 / 전체 0건")
-            st.info("표시할 RQ 그룹 데이터가 없습니다.")
-            render_lazy_excel_download_button(
-                "엑셀 다운로드",
-                build_shortage_excel_download_frame(pd.DataFrame(columns=detail_columns)),
-                "사출분리공용",
-                f"shortage_shared_rq_{download_stamp}.xlsx",
-                "download_shortage_tab_rq_empty",
-            )
-        else:
-            rq_sort_cols = ["R코드5", "Q코드5", "부족수량"] if {"R코드5", "Q코드5", "부족수량"}.issubset(rq_filtered.columns) else ["R코드", "Q코드", "부족수량"]
-            rq_sort_asc = [True, True, False]
-            rq_view = rq_filtered.copy()
-            if "납기일" not in rq_view.columns:
-                rq_view["납기일"] = "-"
-            if "부족수량" not in rq_view.columns:
-                rq_view["부족수량"] = 0
-            if "사출생산필요수량" in rq_view.columns:
-                rq_view["사출부족수량"] = parse_mixed_numeric(rq_view["사출생산필요수량"])
-            else:
-                rq_view["사출부족수량"] = 0
-
-            rq_detail_columns = [c for c in detail_columns if c in rq_view.columns]
-            if "납기일" not in rq_detail_columns:
-                insert_idx = rq_detail_columns.index("파워") + 1 if "파워" in rq_detail_columns else len(rq_detail_columns)
-                rq_detail_columns.insert(insert_idx, "납기일")
-            if "부족수량" not in rq_detail_columns:
-                insert_idx = rq_detail_columns.index("납기일") + 1 if "납기일" in rq_detail_columns else len(rq_detail_columns)
-                rq_detail_columns.insert(insert_idx, "부족수량")
-            if "사출부족수량" not in rq_detail_columns:
-                insert_idx = rq_detail_columns.index("부족수량") + 1 if "부족수량" in rq_detail_columns else len(rq_detail_columns)
-                rq_detail_columns.insert(insert_idx, "사출부족수량")
-            rq_detail_columns = move_columns_to_end(rq_detail_columns, ["비고"])
-
-            rq_table = rq_view.sort_values(rq_sort_cols, ascending=rq_sort_asc)[rq_detail_columns]
-            rq_table_ui = rq_table.drop(columns=["상태"], errors="ignore")
-            rq_table_total_count = len(rq_table_ui)
-            result_caption.caption(f"표시 {len(rq_table_ui):,}건 / 전체 {rq_table_total_count:,}건")
-            rq_table_display_source, _ = limit_dataframe_for_display(rq_table_ui)
-            caption_limited_rows(len(rq_table_ui), len(rq_table_display_source))
-            rq_display_columns = rq_table_display_source.columns.tolist()
-            rq_table_display = format_numeric_columns_for_display(rq_table_display_source)
-            rq_detail_column_config = build_auto_column_config(
-                rq_table_display, rq_display_columns, source_df=rq_table_display_source
-            )
-            render_lazy_excel_download_button(
-                "엑셀 다운로드",
-                build_shortage_excel_download_frame(rq_table_ui),
-                "사출분리공용",
-                f"shortage_shared_rq_{download_stamp}.xlsx",
-                "download_shortage_tab_rq",
-            )
-            st.dataframe(
-                style_operational_table(rq_table_display, rq_table_display_source),
-                width="stretch",
-                height=700,
-                column_order=rq_display_columns,
-                column_config=rq_detail_column_config,
-                hide_index=True,
-                key="shortage_rq_table_v2",
-            )
+    with PerfTimer("shortage_rework_debug"):
+        render_rework_match_debug(file_info_df)
+    render_snapshot_status_caption(updated_at, source_label)
 
 
 @st.cache_data(show_spinner=False, max_entries=CACHE_MAX_ENTRIES)
@@ -18475,15 +18476,24 @@ def main() -> None:
     if STREAMLIT_CLOUD_RUNTIME:
         refresh_published_snapshot_view()
     inject_dashboard_theme()
-    st.markdown(
-        """
-        <div class="dashboard-hero">
-            <div class="dashboard-hero-title">생산현황</div>
-            <p class="dashboard-hero-subtitle">생산 부족 리스크, 공정 재고, 자재 입고 현황을<br>실시간으로 모니터링합니다.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    from order_progress import archive_directory
+    from published_orders import PUBLIC_FILE
+
+    archive = None if STREAMLIT_CLOUD_RUNTIME else archive_directory()
+    if archive is not None or PUBLIC_FILE.is_file():
+        from order_progress_view import render_orders
+
+        default_view = "orders" if archive is not None else "production"
+        page = st.segmented_control(
+            "대시보드", ["생산 부족 현황", "C관 오더 진도율"],
+            default="C관 오더 진도율" if st.query_params.get("view", default_view) == "orders" else "생산 부족 현황",
+            key="dashboard_page", label_visibility="collapsed",
+        )
+        if page == "C관 오더 진도율":
+            render_orders(archive, order_excel_bytes)
+            return
+    loading = st.empty()
+    loading.info("생산 수요와 공정재고를 불러오는 중입니다.")
     # 리드지/생산유효도 화면은 기능을 유지하되 기본 메뉴에서는 숨깁니다.
     # 현재 사용자 조회 흐름은 생산 부족 현황을 기본 화면으로 단순화합니다.
     top_views = ["생산 부족 현황"]
@@ -18507,21 +18517,14 @@ def main() -> None:
                         <path d="M16 16V9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                     </svg>
                 </span>
-                <span class="sidebar-brand-title">생산현황</span>
+                <span class="sidebar-brand-title">조회 조건</span>
             </div>
-            <div class="sidebar-section-title">메뉴</div>
             """,
             unsafe_allow_html=True,
         )
-        if st.session_state.get("top_view_radio_v2") not in top_views:
-            st.session_state["top_view_radio_v2"] = top_views[0]
-        selected_top_view = st.radio(
-            "메뉴",
-            options=top_views,
-            index=0,
-            key="top_view_radio_v2",
-            label_visibility="collapsed",
-        )
+        selected_top_view = top_views[0]
+        if len(top_views) > 1:
+            selected_top_view = st.radio("메뉴", top_views, key="top_view_radio_v2")
         if selected_top_view == "생산유효도 분석":
             sync_plan_api_data_mode()
             data_base_dir = BASE_DIR
@@ -18531,33 +18534,25 @@ def main() -> None:
             data_live_updated_at = ""
             sidebar_status_caption = "API 모드: APS 수요 2026-08-06부터"
         else:
-            data_base_dir, source_label, updated_at = select_data_source(BASE_DIR, selected_top_view)
-            if selected_top_view == "생산 부족 현황" and not is_plan_api_enabled():
-                shortage_api_site_filter = (
-                    st.pills(
-                        "사이트코드",
-                        options=[*SITE_GROUP_ORDER, "전체"],
-                        default=EFFECTIVE_PRODUCTION_DEFAULT_SITE,
-                        key="shortage_snapshot_site_prefilter_v1",
-                        help="기본값은 빠른 단일 관 조회입니다. 전체를 선택하면 전체 스냅샷을 읽습니다.",
-                    )
-                    or EFFECTIVE_PRODUCTION_DEFAULT_SITE
-                )
-            if selected_top_view == "생산 부족 현황" and is_plan_api_enabled():
-                shortage_api_site_options = [*SITE_GROUP_ORDER, "전체"]
-                shortage_api_site_key = "shortage_api_site_prefilter_v1"
-                if st.session_state.get(shortage_api_site_key) not in shortage_api_site_options:
-                    st.session_state.pop(shortage_api_site_key, None)
-                shortage_api_site_filter = (
-                    st.pills(
-                        "사이트코드",
-                        options=shortage_api_site_options,
-                        default=EFFECTIVE_PRODUCTION_DEFAULT_SITE,
-                        key=shortage_api_site_key,
-                        help="선택한 관의 게시 스냅샷을 먼저 표시합니다. 전체가 필요할 때만 전체를 선택하세요.",
-                    )
-                    or EFFECTIVE_PRODUCTION_DEFAULT_SITE
-                )
+            site_slot = st.container()
+            filter_slot = st.container()
+            with st.expander("데이터 설정", expanded=not is_plan_api_configured()):
+                data_base_dir, source_label, updated_at = select_data_source(BASE_DIR, selected_top_view)
+                st.caption(f"앱 버전 {APP_CACHE_VERSION}")
+            if selected_top_view == "생산 부족 현황" and (
+                is_plan_api_enabled() or should_use_cloud_snapshots(data_base_dir)
+            ):
+                site_key = "shortage_api_site_prefilter_v1" if is_plan_api_enabled() else "shortage_snapshot_site_prefilter_v1"
+                site_options = [*SITE_GROUP_ORDER, "전체"]
+                if st.session_state.get(site_key) not in site_options:
+                    st.session_state.pop(site_key, None)
+                shortage_api_site_filter = site_slot.pills(
+                    "조회할 관",
+                    options=site_options,
+                    default=EFFECTIVE_PRODUCTION_DEFAULT_SITE,
+                    key=site_key,
+                    help="전체를 선택하면 모든 관의 수요를 함께 조회합니다.",
+                ) or EFFECTIVE_PRODUCTION_DEFAULT_SITE
             if selected_top_view == "전체 품목 현황":
                 default_all_item_site_filter = EFFECTIVE_PRODUCTION_DEFAULT_SITE if is_plan_api_enabled() else "전체"
                 all_item_site_filter = st.pills(
@@ -18792,6 +18787,7 @@ def main() -> None:
                 )
                 if use_data_cloud_snapshot:
                     df, file_info_df, _ = load_cloud_shortage_snapshot(shortage_api_site_filter)
+                    shortage_locked_site_filter = shortage_api_site_filter
                     updated_at = get_cloud_snapshot_meta_value("data_updated_at", data_live_updated_at)
                 else:
                     try:
@@ -18803,6 +18799,7 @@ def main() -> None:
                             raise
                         st.warning(f"원본 엑셀 자동 반영 실패로 기존 스냅샷을 표시합니다: {live_exc}")
                         df, file_info_df, _ = load_cloud_shortage_snapshot(shortage_api_site_filter)
+                        shortage_locked_site_filter = shortage_api_site_filter
                         updated_at = get_cloud_snapshot_meta_value("data_updated_at", data_live_updated_at)
 
         leadji_info = pd.DataFrame()
@@ -18830,7 +18827,7 @@ def main() -> None:
                     df, leadji_info, leadji_stock, leadji_order_df = load_cloud_leadji_status_snapshot()
                     updated_at = get_cloud_snapshot_meta_value("leadji_updated_at", leadji_live_updated_at)
     except Exception as exc:
-        st.error(f"데이터 로드 실패: {exc}")
+        loading.error(f"데이터 로드 실패: {exc}")
         st.stop()
     if DEBUG_PERFORMANCE:
         print(f"[PERF] data_load_total: {time.perf_counter() - data_load_start:.3f} sec view={selected_top_view}", flush=True)
@@ -18844,6 +18841,7 @@ def main() -> None:
             else snapshot_refresh_failure_message
         )
 
+    loading.empty()
     render_start = time.perf_counter()
     if selected_top_view == "전체 품목 현황":
         render_all_items_dashboard(all_items_df, updated_at, all_items_full_builder, all_item_site_filter)
@@ -18857,6 +18855,7 @@ def main() -> None:
             shortage_locked_site_filter,
             api_alert_message,
             api_alert_title,
+            filter_slot=filter_slot,
         )
     elif selected_top_view == "리드지 현황":
         render_leadji_dashboard(updated_at, df, leadji_info, leadji_stock, leadji_order_df)

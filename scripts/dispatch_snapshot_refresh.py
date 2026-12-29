@@ -58,10 +58,11 @@ class GitHub:
     def __init__(self, token: str):
         self.token = token
 
-    def request(self, path: str, payload: dict | None = None):
+    def request(self, path: str, payload: dict | None = None, *, method: str | None = None):
         request = urllib.request.Request(
             f"https://api.github.com/repos/{REPOSITORY}/{path}",
             data=json.dumps(payload).encode() if payload is not None else None,
+            method=method,
             headers={"Accept": "application/vnd.github+json",
                      "Authorization": f"Bearer {self.token}",
                      "User-Agent": "INTEROJO-external-scheduler",

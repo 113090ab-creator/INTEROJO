@@ -62,20 +62,39 @@ class ShortageDisplayTests(unittest.TestCase):
         table = app_test.dataframe[-1].value
         self.assertEqual(set(table["품목코드"]), {"P1100A-01.00", "P2100A-01.00", "P3100A-01.00"})
         self.assertEqual(set(table["제품명"]), {"원본 제품 1", "원본 제품 2", "원본 제품 3"})
-        self.assertTrue(any("표시 3건 / 전체 3건" in caption.value for caption in app_test.caption))
+        self.assertTrue(any("상세** &nbsp; 3건" in item.value for item in app_test.markdown))
+
+    def test_reset_clears_both_searches_and_keeps_the_table_layout(self) -> None:
+        app_test = self.app_test
+        app_test.session_state["shortage_direct_query_v2"] = "NO_MATCH"
+        app_test.session_state["flt_unified_query"] = "TEST"
+        app_test.session_state["flt_only_stock"] = True
+        app_test.session_state["shortage_compact_table"] = False
+        app_test.run()
+        self.assertTrue(any("조회 결과가 없습니다" in c.value for c in app_test.caption))
+        app_test.button(key="reset_shortage_filters").click().run()
+        self.assert_displayed_demand(app_test)
+        self.assertFalse(app_test.warning)
+        self.assertFalse(app_test.session_state["flt_only_stock"])
+        self.assertEqual(app_test.session_state["flt_unified_query"], "")
+        self.assertEqual(app_test.session_state["shortage_direct_query_v2"], "")
+        self.assertIn("R코드", app_test.dataframe[-1].value.columns)
 
     def test_production_view_keeps_demand_without_product_master_match(self) -> None:
         app_test = self.app_test.run()
 
         self.assert_displayed_demand(app_test)
+        self.assertNotIn("R코드", app_test.dataframe[-1].value.columns)
         rendered = [element.value for element in app_test.markdown]
         self.assertTrue(any('>60<' in value for value in rendered))
 
-    def test_common_item_view_keeps_demand_with_different_source_item_codes(self) -> None:
+    def test_legacy_view_choice_opens_production_without_extra_tabs(self) -> None:
         self.app_test.session_state["shortage_view_selector_v4"] = "공용 품목 현황"
         app_test = self.app_test.run()
 
         self.assert_displayed_demand(app_test)
+        self.assertNotIn("shortage_view_selector_v4", [w.key for w in app_test.get("button_group")])
+        self.assertIn("사출 부족수량", app_test.dataframe[-1].value.columns)
 
 
 if __name__ == "__main__":
